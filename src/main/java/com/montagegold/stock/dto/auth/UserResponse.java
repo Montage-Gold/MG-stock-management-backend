@@ -15,4 +15,5 @@ public class UserResponse {
     private String fullName;
     private Role role;
     private boolean active;
+    private String language;
 }

@@ -35,7 +35,7 @@ class UserControllerValidationTest {
     void setUp() {
         userService = mock(UserService.class);
         mockMvc = MockMvcBuilders.standaloneSetup(new UserController(userService))
-                .setControllerAdvice(new GlobalExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler(com.montagegold.stock.config.TestMessages.create()))
                 .build();
     }
 

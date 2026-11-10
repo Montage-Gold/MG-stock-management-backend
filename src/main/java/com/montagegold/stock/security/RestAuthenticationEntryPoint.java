@@ -1,5 +1,6 @@
 package com.montagegold.stock.security;
 
+import com.montagegold.stock.config.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
@@ -18,11 +19,17 @@ import java.time.Instant;
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
+    private final Messages messages;
+
+    public RestAuthenticationEntryPoint(Messages messages) {
+        this.messages = messages;
+    }
+
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
         writeJson(response, HttpServletResponse.SC_UNAUTHORIZED,
-                "Session expirée ou authentification requise");
+                messages.get(Messages.localeOf(request), "error.unauthorized"));
     }
 
     static void writeJson(HttpServletResponse response, int status, String message) throws IOException {

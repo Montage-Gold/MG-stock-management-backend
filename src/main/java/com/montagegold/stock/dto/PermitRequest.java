@@ -9,11 +9,11 @@ import lombok.Setter;
 @Setter
 public class PermitRequest {
 
-    @NotBlank(message = "L'identifiant du permit est requis")
-    @Size(max = 50, message = "L'identifiant ne doit pas dépasser 50 caractères")
+    @NotBlank(message = "{validation.required.permitCode}")
+    @Size(max = 50, message = "{validation.size.permitCode}")
     private String code;
 
-    @Size(max = 150, message = "Le libellé ne doit pas dépasser 150 caractères")
+    @Size(max = 150, message = "{validation.size.label}")
     private String label;
 
     private boolean active = true;

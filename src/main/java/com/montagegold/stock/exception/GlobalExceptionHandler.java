@@ -1,5 +1,7 @@
 package com.montagegold.stock.exception;
 
+import com.montagegold.stock.config.Messages;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -27,16 +29,19 @@ import java.util.Map;
  */
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final Messages messages;
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, Object>> handleBusinessException(BusinessException ex) {
-        return buildResponse(ex.getStatus(), ex.getMessage());
+        return buildResponse(ex.getStatus(), messages.get(ex));
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, Object>> handleBadCredentials(BadCredentialsException ex) {
-        return buildResponse(HttpStatus.UNAUTHORIZED, "Nom d'utilisateur ou mot de passe incorrect");
+        return buildResponse(HttpStatus.UNAUTHORIZED, messages.get("error.badCredentials"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -55,19 +60,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleMalformedBody(HttpMessageNotReadableException ex) {
         log.debug("Malformed request body: {}", ex.getMessage());
-        return buildResponse(HttpStatus.BAD_REQUEST, "Corps de requête invalide");
+        return buildResponse(HttpStatus.BAD_REQUEST, messages.get("error.malformedBody"));
     }
 
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
     public ResponseEntity<Map<String, Object>> handleInvalidParameter(Exception ex) {
-        return buildResponse(HttpStatus.BAD_REQUEST, "Requête invalide : " + ex.getMessage());
+        return buildResponse(HttpStatus.BAD_REQUEST, messages.get("error.invalidParameter", ex.getMessage()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMessage());
-        return buildResponse(HttpStatus.CONFLICT,
-                "Conflit de données : l'enregistrement existe déjà ou est encore référencé");
+        return buildResponse(HttpStatus.CONFLICT, messages.get("error.dataIntegrity"));
     }
 
     /**
@@ -88,7 +92,7 @@ public class GlobalExceptionHandler {
                     ex.getMessage());
         }
         log.error("Unhandled exception", ex);
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Une erreur interne est survenue");
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, messages.get("error.internal"));
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message) {

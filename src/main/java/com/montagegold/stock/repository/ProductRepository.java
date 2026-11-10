@@ -42,9 +42,6 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("SELECT COUNT(p) FROM Product p WHERE p.stockQuantity <= p.minThreshold")
     long countProductsInAlert();
 
-    @Query("SELECT COALESCE(SUM(p.stockQuantity), 0) FROM Product p")
-    long sumStockQuantity();
-
     /** Valeur du stock en MRO : somme (quantité x PMP). */
     @Query("SELECT COALESCE(SUM(p.stockQuantity * p.averageUnitCost), 0) FROM Product p")
     double sumStockValue();

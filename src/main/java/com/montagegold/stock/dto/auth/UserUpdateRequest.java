@@ -17,17 +17,17 @@ import lombok.Setter;
 @Setter
 public class UserUpdateRequest {
 
-    @NotBlank(message = "Le nom d'utilisateur est requis")
-    @Size(min = 3, max = 50, message = "Le nom d'utilisateur doit contenir entre 3 et 50 caractères")
+    @NotBlank(message = "{validation.required.username}")
+    @Size(min = 3, max = 50, message = "{validation.size.username}")
     private String username;
 
     @Pattern(regexp = PasswordPolicy.OPTIONAL_REGEX, message = PasswordPolicy.MESSAGE)
     private String password;
 
-    @NotBlank(message = "Le nom complet est requis")
+    @NotBlank(message = "{validation.required.fullName}")
     private String fullName;
 
-    @NotNull(message = "Le rôle est requis")
+    @NotNull(message = "{validation.required.role}")
     private Role role;
 
     private boolean active = true;

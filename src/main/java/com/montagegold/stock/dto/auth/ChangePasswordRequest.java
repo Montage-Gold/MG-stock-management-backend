@@ -10,10 +10,10 @@ import lombok.Setter;
 @Setter
 public class ChangePasswordRequest {
 
-    @NotBlank(message = "Le mot de passe actuel est requis")
+    @NotBlank(message = "{validation.required.currentPassword}")
     private String currentPassword;
 
-    @NotBlank(message = "Le nouveau mot de passe est requis")
+    @NotBlank(message = "{validation.required.newPassword}")
     @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
     private String newPassword;
 }

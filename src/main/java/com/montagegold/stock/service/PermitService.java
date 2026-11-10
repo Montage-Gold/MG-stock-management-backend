@@ -1,5 +1,6 @@
 package com.montagegold.stock.service;
 
+import com.montagegold.stock.config.Messages;
 import com.montagegold.stock.dto.ImportReport;
 import com.montagegold.stock.dto.PermitRequest;
 import com.montagegold.stock.dto.PermitResponse;
@@ -29,6 +30,7 @@ public class PermitService {
 
     private final PermitRepository permitRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final Messages messages;
 
     public Page<PermitResponse> findAll(String search, Pageable pageable) {
         Page<Permit> page = search != null && !search.isBlank()
@@ -48,15 +50,14 @@ public class PermitService {
 
     public Permit getById(Long id) {
         return permitRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Permit introuvable (id=" + id + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.permit.notFound", String.valueOf(id)));
     }
 
     /** Permit utilisable pour une nouvelle sortie. */
     public Permit getActive(Long id) {
         Permit permit = getById(id);
         if (!permit.isActive()) {
-            throw new BusinessException("Le permit « " + permit.getCode() + " » est désactivé",
-                    HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.permit.inactive", permit.getCode());
         }
         return permit;
     }
@@ -65,7 +66,7 @@ public class PermitService {
     public PermitResponse create(PermitRequest request) {
         String code = request.getCode().trim();
         if (permitRepository.existsByCodeIgnoreCase(code)) {
-            throw new BusinessException("Ce permit existe déjà : " + code, HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.permit.exists", code);
         }
         Permit permit = Permit.builder()
                 .code(code)
@@ -80,7 +81,7 @@ public class PermitService {
         Permit permit = getById(id);
         String code = request.getCode().trim();
         permitRepository.findByCodeIgnoreCaseAndIdNot(code, id).ifPresent(p -> {
-            throw new BusinessException("Ce permit existe déjà : " + code, HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.permit.exists", code);
         });
         permit.setCode(code);
         permit.setLabel(blankToNull(request.getLabel()));
@@ -99,10 +100,7 @@ public class PermitService {
     public void delete(Long id) {
         Permit permit = getById(id);
         if (stockMovementRepository.existsByPermitId(id)) {
-            throw new BusinessException(
-                    "Le permit « " + permit.getCode() + " » est utilisé par des mouvements : "
-                            + "il ne peut pas être supprimé, seulement désactivé",
-                    HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.permit.used", permit.getCode());
         }
         permitRepository.delete(permit);
     }
@@ -120,21 +118,21 @@ public class PermitService {
 
         for (PermitImportRow row : rows) {
             if (row.code() == null || row.code().isBlank()) {
-                errors.add(new ImportReport.RowError(row.row(), "Identifiant du permit manquant"));
+                errors.add(new ImportReport.RowError(row.row(), messages.get("error.permit.codeMissing")));
                 continue;
             }
             String code = row.code().trim();
             if (code.length() > 50) {
-                errors.add(new ImportReport.RowError(row.row(), "Identifiant trop long (50 caractères max.)"));
+                errors.add(new ImportReport.RowError(row.row(), messages.get("error.permit.codeTooLong")));
                 continue;
             }
             if (!seen.add(code.toLowerCase())) {
-                errors.add(new ImportReport.RowError(row.row(), "Permit en double dans le fichier : " + code));
+                errors.add(new ImportReport.RowError(row.row(), messages.get("error.permit.duplicate", code)));
                 continue;
             }
             String label = blankToNull(row.label());
             if (label != null && label.length() > 150) {
-                errors.add(new ImportReport.RowError(row.row(), "Libellé trop long (150 caractères max.)"));
+                errors.add(new ImportReport.RowError(row.row(), messages.get("error.permit.labelTooLong")));
                 continue;
             }
             Permit permit = permitRepository.findByCodeIgnoreCase(code).orElse(null);

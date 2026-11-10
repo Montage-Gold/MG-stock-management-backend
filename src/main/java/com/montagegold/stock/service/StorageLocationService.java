@@ -30,16 +30,14 @@ public class StorageLocationService {
 
     public StorageLocation getById(Long id) {
         return storageLocationRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Lieu de stockage introuvable (id=" + id + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.location.notFound", String.valueOf(id)));
     }
 
     /** Lieu utilisable pour un nouveau mouvement. */
     public StorageLocation getActive(Long id) {
         StorageLocation location = getById(id);
         if (!location.isActive()) {
-            throw new BusinessException(
-                    "Le lieu de stockage « " + location.getName() + " » est désactivé", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.location.inactive", location.getName());
         }
         return location;
     }
@@ -47,8 +45,7 @@ public class StorageLocationService {
     /** Résolution par nom (import Excel), insensible à la casse. */
     public StorageLocation getActiveByName(String name) {
         StorageLocation location = storageLocationRepository.findByNameIgnoreCase(name.trim())
-                .orElseThrow(() -> new BusinessException(
-                        "Lieu de stockage inconnu : « " + name.trim() + " »", HttpStatus.BAD_REQUEST));
+                .orElseThrow(() -> new BusinessException(HttpStatus.BAD_REQUEST, "error.location.unknown", name.trim()));
         return getActive(location.getId());
     }
 
@@ -56,7 +53,7 @@ public class StorageLocationService {
     public StorageLocationResponse create(StorageLocationRequest request) {
         String name = request.getName().trim();
         if (storageLocationRepository.existsByNameIgnoreCase(name)) {
-            throw new BusinessException("Ce lieu de stockage existe déjà", HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.location.exists");
         }
         return toResponse(storageLocationRepository.save(StorageLocation.builder().name(name).build()));
     }
@@ -66,7 +63,7 @@ public class StorageLocationService {
         StorageLocation location = getById(id);
         String name = request.getName().trim();
         storageLocationRepository.findByNameIgnoreCaseAndIdNot(name, id).ifPresent(l -> {
-            throw new BusinessException("Ce lieu de stockage existe déjà", HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.location.exists");
         });
         location.setName(name);
         return toResponse(storageLocationRepository.save(location));
@@ -81,9 +78,7 @@ public class StorageLocationService {
         StorageLocation location = getById(id);
         if (location.isActive()
                 && stockBalanceRepository.existsByStorageLocationIdAndQuantityGreaterThan(id, 0)) {
-            throw new BusinessException(
-                    "Impossible de désactiver « " + location.getName() + " » : ce lieu contient encore du stock",
-                    HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.location.hasStock", location.getName());
         }
         location.setActive(!location.isActive());
         return toResponse(storageLocationRepository.save(location));

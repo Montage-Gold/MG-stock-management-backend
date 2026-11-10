@@ -1,5 +1,6 @@
 package com.montagegold.stock.security;
 
+import com.montagegold.stock.config.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
@@ -12,10 +13,16 @@ import java.io.IOException;
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 
+    private final Messages messages;
+
+    public RestAccessDeniedHandler(Messages messages) {
+        this.messages = messages;
+    }
+
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
         RestAuthenticationEntryPoint.writeJson(response, HttpServletResponse.SC_FORBIDDEN,
-                "Accès refusé : rôle insuffisant");
+                messages.get(Messages.localeOf(request), "error.forbidden"));
     }
 }

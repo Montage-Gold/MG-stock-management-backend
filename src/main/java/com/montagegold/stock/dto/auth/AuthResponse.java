@@ -17,4 +17,5 @@ public class AuthResponse {
     private String fullName;
     private Role role;
     private boolean mustChangePassword;
+    private String language;
 }

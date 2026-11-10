@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 public class StorageLocationRequest {
 
-    @NotBlank(message = "Le nom du lieu de stockage est requis")
-    @Size(max = 50, message = "Le nom ne doit pas dépasser 50 caractères")
+    @NotBlank(message = "{validation.required.locationName}")
+    @Size(max = 50, message = "{validation.size.name50}")
     private String name;
 }

@@ -8,9 +8,9 @@ import lombok.Setter;
 @Setter
 public class LoginRequest {
 
-    @NotBlank(message = "Le nom d'utilisateur est requis")
+    @NotBlank(message = "{validation.required.username}")
     private String username;
 
-    @NotBlank(message = "Le mot de passe est requis")
+    @NotBlank(message = "{validation.required.password}")
     private String password;
 }

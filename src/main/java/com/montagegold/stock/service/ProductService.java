@@ -37,7 +37,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ProductService {
 
-    /** Nombre maximal de suggestions renvoyées par la recherche de produit. */
     private static final int SUGGESTION_LIMIT = 20;
 
     private final ProductRepository productRepository;
@@ -47,7 +46,6 @@ public class ProductService {
     private final StorageLocationService storageLocationService;
     private final StockMovementService stockMovementService;
 
-    // ------------------------------------------------------------------ lecture
 
     public Page<ProductResponse> findAll(String search, Long categoryId, Long storageLocationId,
                                          Boolean inAlert, Pageable pageable) {
@@ -57,7 +55,7 @@ public class ProductService {
         return page.map(p -> toResponse(p, balances.getOrDefault(p.getId(), List.of())));
     }
 
-    /** Liste complète filtrée, pour l'export Excel. */
+
     public List<ProductResponse> findAllForExport(String search, Long categoryId, Long storageLocationId,
                                                   Boolean inAlert) {
         List<Product> products = new ArrayList<>(productRepository.findAll(
@@ -67,7 +65,6 @@ public class ProductService {
         return products.stream().map(p -> toResponse(p, balances.getOrDefault(p.getId(), List.of()))).toList();
     }
 
-    /** Liste allégée pour les listes déroulantes (sans pagination). */
     public List<ProductLiteResponse> findAllLite() {
         return productRepository.findAll((Specification<Product>) null).stream()
                 .sorted((a, b) -> a.getName().compareToIgnoreCase(b.getName()))
@@ -75,10 +72,7 @@ public class ProductService {
                 .toList();
     }
 
-    /**
-     * Recherche avec suggestions (sélection du produit d'un mouvement, CDC 3.4) :
-     * référence, nom, description ou catégorie, avec le stock disponible par lieu.
-     */
+
     public List<ProductLiteResponse> suggest(String query) {
         if (query == null || query.isBlank()) {
             return List.of();
@@ -98,7 +92,7 @@ public class ProductService {
         return toResponse(product, balancesOf(List.of(id)).getOrDefault(id, List.of()));
     }
 
-    // ---------------------------------------------------------------- écriture
+
 
     @Transactional
     public ProductResponse create(ProductRequest request) {
@@ -108,47 +102,41 @@ public class ProductService {
         return toResponse(product, List.of());
     }
 
-    /**
-     * Ligne d'import : catégorie existante (code ou nom) obligatoire ; un stock
-     * initial crée une entrée « Inventaire initial » dans le lieu indiqué.
-     * Toute erreur lève une BusinessException (la ligne est alors rejetée).
-     */
+
     @Transactional
     public ProductResponse createFromImport(ProductImportRow row) {
         if (row.parseError() != null) {
-            throw new BusinessException(row.parseError(), HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.raw", row.parseError());
         }
         if (row.name() == null || row.name().isBlank()) {
-            throw new BusinessException("Le nom du produit est requis", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.nameRequired");
         }
         if (row.name().trim().length() > 100) {
-            throw new BusinessException("Le nom ne doit pas dépasser 100 caractères", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.nameTooLong");
         }
         if (row.description() != null && row.description().trim().length() > 255) {
-            throw new BusinessException("La description ne doit pas dépasser 255 caractères", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.descriptionTooLong");
         }
         if (row.category() == null || row.category().isBlank()) {
-            throw new BusinessException("La catégorie est requise", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.categoryRequired");
         }
         int minThreshold = row.minThreshold() != null ? row.minThreshold() : 0;
         if (minThreshold < 0) {
-            throw new BusinessException("Le seuil minimum ne peut pas être négatif", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.negativeThreshold");
         }
         int initialQuantity = row.initialQuantity() != null ? row.initialQuantity() : 0;
         if (initialQuantity < 0) {
-            throw new BusinessException("Le stock initial ne peut pas être négatif", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.negativeQuantity");
         }
 
         Category category = categoryService.resolveExisting(row.category());
         StorageLocation location = null;
         if (initialQuantity > 0) {
             if (row.storageLocation() == null || row.storageLocation().isBlank()) {
-                throw new BusinessException("Le lieu de stockage est requis pour un stock initial",
-                        HttpStatus.BAD_REQUEST);
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.locationRequired");
             }
             if (row.unitPrice() == null || row.unitPrice() <= 0) {
-                throw new BusinessException("Le prix unitaire (> 0) est requis pour valoriser le stock initial",
-                        HttpStatus.BAD_REQUEST);
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "error.import.priceRequired");
             }
             location = storageLocationService.getActiveByName(row.storageLocation());
         }
@@ -161,7 +149,7 @@ public class ProductService {
         return toResponse(product, List.of());
     }
 
-    /** Un changement de catégorie attribue une nouvelle référence dans la catégorie cible. */
+
     @Transactional
     public ProductResponse update(Long id, ProductRequest request) {
         Product product = productRepository.findById(id).orElseThrow(() -> notFound(id));
@@ -184,15 +172,13 @@ public class ProductService {
             throw notFound(id);
         }
         if (stockMovementRepository.existsByProductId(id)) {
-            throw new BusinessException(
-                    "Impossible de supprimer un produit ayant un historique de mouvements",
-                    HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.product.hasMovements");
         }
         stockBalanceRepository.deleteByProductId(id);
         productRepository.deleteById(id);
     }
 
-    // ------------------------------------------------------------------- outils
+
 
     private Product newProduct(Category category, String name, String description, int minThreshold) {
         return Product.builder()
@@ -206,7 +192,6 @@ public class ProductService {
                 .build();
     }
 
-    /** Soldes par lieu (quantités non nulles) des produits donnés, triés par nom de lieu. */
     Map<Long, List<LocationQuantity>> balancesOf(Collection<Long> productIds) {
         if (productIds.isEmpty()) {
             return new HashMap<>();
@@ -226,7 +211,7 @@ public class ProductService {
     }
 
     private BusinessException notFound(Long id) {
-        return new BusinessException("Produit introuvable (id=" + id + ")", HttpStatus.NOT_FOUND);
+        return new BusinessException(HttpStatus.NOT_FOUND, "error.product.notFound", String.valueOf(id));
     }
 
     private ProductLiteResponse toLite(Product p, List<LocationQuantity> stockByLocation) {

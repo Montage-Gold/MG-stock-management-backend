@@ -59,7 +59,7 @@ public class SupplierService {
     @Transactional
     public SupplierResponse create(SupplierRequest request) {
         if (supplierRepository.existsByNifIgnoreCase(request.getNif())) {
-            throw new BusinessException("Ce NIF fournisseur existe déjà", HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.supplier.nifExists");
         }
         return toResponse(supplierRepository.save(toEntity(new Supplier(), request)));
     }
@@ -70,7 +70,7 @@ public class SupplierService {
 
         supplierRepository.findByNifIgnoreCaseAndIdNot(request.getNif(), id)
                 .ifPresent(f -> {
-                    throw new BusinessException("Ce NIF fournisseur existe déjà", HttpStatus.CONFLICT);
+                    throw new BusinessException(HttpStatus.CONFLICT, "error.supplier.nifExists");
                 });
 
         toEntity(supplier, request);
@@ -83,9 +83,7 @@ public class SupplierService {
             throw notFound(id);
         }
         if (stockMovementRepository.existsBySupplierId(id)) {
-            throw new BusinessException(
-                    "Impossible de supprimer ce fournisseur : des mouvements lui sont associés",
-                    HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.supplier.hasMovements");
         }
         supplierRepository.deleteById(id);
     }
@@ -101,7 +99,7 @@ public class SupplierService {
     }
 
     private BusinessException notFound(Long id) {
-        return new BusinessException("Fournisseur introuvable (id=" + id + ")", HttpStatus.NOT_FOUND);
+        return new BusinessException(HttpStatus.NOT_FOUND, "error.supplier.notFound", String.valueOf(id));
     }
 
     private SupplierResponse toResponse(Supplier s) {

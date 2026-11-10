@@ -46,21 +46,30 @@ public class AuthService {
                 .fullName(user.getFullName())
                 .role(user.getRole())
                 .mustChangePassword(user.isMustChangePassword())
+                .language(user.getLanguage())
                 .build();
+    }
+
+    /** Mémorise la langue choisie par l'utilisateur connecté. */
+    @Transactional
+    public void changeLanguage(String username, String language) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.user.notFound"));
+        user.setLanguage(language);
+        userRepository.save(user);
     }
 
     @Transactional
     public void changePassword(String username, ChangePasswordRequest request) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new BusinessException("Utilisateur introuvable", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.user.notFound"));
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            throw new BusinessException("Le mot de passe actuel est incorrect", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.auth.currentPasswordIncorrect");
         }
 
         if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
-            throw new BusinessException("Le nouveau mot de passe doit être différent de l'actuel",
-                    HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.auth.samePassword");
         }
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));

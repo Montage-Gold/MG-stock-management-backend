@@ -37,4 +37,9 @@ public class User {
     @Builder.Default
     @Column(nullable = false)
     private boolean mustChangePassword = true;
+
+    /** Langue de l'interface (fr par défaut, ou en). */
+    @Builder.Default
+    @Column(nullable = false, length = 5)
+    private String language = "fr";
 }

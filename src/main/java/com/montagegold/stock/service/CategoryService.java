@@ -48,7 +48,7 @@ public class CategoryService {
 
     public Category getById(Long id) {
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new BusinessException("Catégorie introuvable (id=" + id + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.category.notFound", String.valueOf(id)));
     }
 
     /**
@@ -59,9 +59,7 @@ public class CategoryService {
         String value = codeOrName.trim();
         return categoryRepository.findByCodeIgnoreCase(value)
                 .or(() -> categoryRepository.findByNameIgnoreCase(value))
-                .orElseThrow(() -> new BusinessException(
-                        "Catégorie inconnue : « " + value + " » (créez-la d'abord dans Catégories)",
-                        HttpStatus.BAD_REQUEST));
+                .orElseThrow(() -> new BusinessException(HttpStatus.BAD_REQUEST, "error.category.unknown", value));
     }
 
     /** Aperçu de la prochaine référence d'une catégorie (sans la réserver). */
@@ -82,8 +80,7 @@ public class CategoryService {
     @Transactional
     public String allocateReference(Long categoryId) {
         Category category = categoryRepository.findByIdForUpdate(categoryId)
-                .orElseThrow(() -> new BusinessException(
-                        "Catégorie introuvable (id=" + categoryId + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.category.notFound", String.valueOf(categoryId)));
         int sequence = category.getLastSequence() + 1;
         String reference = format(category.getCode(), sequence);
         while (productRepository.existsByReference(reference)) {
@@ -98,10 +95,10 @@ public class CategoryService {
         String name = request.getName().trim();
         String code = normalizeCode(request.getCode());
         if (categoryRepository.existsByNameIgnoreCase(name)) {
-            throw new BusinessException("Cette catégorie existe déjà", HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.category.nameExists");
         }
         if (categoryRepository.existsByCodeIgnoreCase(code)) {
-            throw new BusinessException("Ce code de catégorie est déjà utilisé : " + code, HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.category.codeExists", code);
         }
         Category category = Category.builder()
                 .name(name)
@@ -122,10 +119,10 @@ public class CategoryService {
         String code = normalizeCode(request.getCode());
 
         categoryRepository.findByNameIgnoreCaseAndIdNot(name, id).ifPresent(c -> {
-            throw new BusinessException("Cette catégorie existe déjà", HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.category.nameExists");
         });
         categoryRepository.findByCodeIgnoreCaseAndIdNot(code, id).ifPresent(c -> {
-            throw new BusinessException("Ce code de catégorie est déjà utilisé : " + code, HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.category.codeExists", code);
         });
 
         String oldPrefix = category.getCode() + "-";
@@ -134,9 +131,7 @@ public class CategoryService {
                 if (product.getReference().startsWith(oldPrefix)) {
                     String renamed = code + "-" + product.getReference().substring(oldPrefix.length());
                     if (productRepository.existsByReference(renamed)) {
-                        throw new BusinessException(
-                                "Impossible de renommer le code : la référence " + renamed + " existe déjà",
-                                HttpStatus.CONFLICT);
+                        throw new BusinessException(HttpStatus.CONFLICT, "error.category.referenceExists", renamed);
                     }
                     product.setReference(renamed);
                 }
@@ -153,9 +148,7 @@ public class CategoryService {
     public void delete(Long id) {
         Category category = getById(id);
         if (productRepository.existsByCategoryId(category.getId())) {
-            throw new BusinessException(
-                    "Impossible de supprimer cette catégorie : des produits lui sont associés",
-                    HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.category.hasProducts");
         }
         categoryRepository.delete(category);
     }

@@ -1,5 +1,6 @@
 package com.montagegold.stock.service;
 
+import com.montagegold.stock.config.Messages;
 import com.montagegold.stock.dto.StockMovementRequest;
 import com.montagegold.stock.dto.StockMovementResponse;
 import com.montagegold.stock.dto.UserLiteResponse;
@@ -48,8 +49,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class StockMovementService {
 
-    public static final String INITIAL_INVENTORY_REASON = "Inventaire initial";
-
     private static final Sort HISTORY_SORT = Sort.by(Sort.Direction.DESC, "movementDate", "id");
 
     private final StockMovementRepository movementRepository;
@@ -59,6 +58,7 @@ public class StockMovementService {
     private final StorageLocationService storageLocationService;
     private final PermitService permitService;
     private final UserService userService;
+    private final Messages messages;
 
     // ------------------------------------------------------------------ lecture
 
@@ -102,12 +102,10 @@ public class StockMovementService {
 
         if (request.getType() == MovementType.IN) {
             if (request.getSupplierId() == null) {
-                throw new BusinessException("Le fournisseur est requis pour une entrée de stock",
-                        HttpStatus.BAD_REQUEST);
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "error.movement.supplierRequired");
             }
             Supplier supplier = supplierRepository.findById(request.getSupplierId())
-                    .orElseThrow(() -> new BusinessException(
-                            "Fournisseur introuvable (id=" + request.getSupplierId() + ")", HttpStatus.NOT_FOUND));
+                    .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.supplier.notFound", String.valueOf(request.getSupplierId())));
             // Entrée sans prix : valorisée au PMP courant (CDC 3.2).
             double priceMro = request.getUnitPrice() != null
                     ? Currency.toMro(request.getUnitPrice())
@@ -116,12 +114,10 @@ public class StockMovementService {
             movement.supplier(supplier).unitPrice(priceMro);
         } else {
             if (request.getRecipient() == null || request.getRecipient().isBlank()) {
-                throw new BusinessException("Le destinataire est requis pour une sortie de stock",
-                        HttpStatus.BAD_REQUEST);
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "error.movement.recipientRequired");
             }
             if (request.getPermitId() == null) {
-                throw new BusinessException("Le permit est requis pour une sortie de stock",
-                        HttpStatus.BAD_REQUEST);
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "error.movement.permitRequired");
             }
             Permit permit = permitService.getActive(request.getPermitId());
             // Une sortie ne modifie pas le PMP : elle est valorisée au PMP en vigueur.
@@ -146,7 +142,7 @@ public class StockMovementService {
                 .type(MovementType.IN)
                 .quantity(quantity)
                 .storageLocation(location)
-                .reason(INITIAL_INVENTORY_REASON)
+                .reason(messages.get("movement.reason.initialInventory"))
                 .unitPrice(priceMro)
                 .user(currentUser())
                 .build());
@@ -161,14 +157,13 @@ public class StockMovementService {
     @Transactional
     public StockMovementResponse cancel(Long id, String reason) {
         StockMovement original = movementRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Mouvement introuvable (id=" + id + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.movement.notFound", String.valueOf(id)));
 
         if (original.getReverses() != null) {
-            throw new BusinessException("Un mouvement de correction ne peut pas être annulé", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.movement.correctionNotCancellable");
         }
         if (movementRepository.existsByReversesId(original.getId())) {
-            throw new BusinessException("Ce mouvement a déjà été annulé", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.movement.alreadyCancelled");
         }
 
         Product product = lockProduct(original.getProduct().getId());
@@ -192,7 +187,7 @@ public class StockMovementService {
                 .recipient(original.getRecipient())
                 .reason(reason != null && !reason.isBlank()
                         ? reason.trim()
-                        : "Annulation du mouvement #" + original.getId())
+                        : messages.get("movement.reason.cancellation", String.valueOf(original.getId())))
                 .externalReference(original.getExternalReference())
                 .unitPrice(original.getUnitPrice())
                 .reverses(original)
@@ -256,10 +251,7 @@ public class StockMovementService {
                 .orElse(null);
         int available = balance != null ? balance.getQuantity() : 0;
         if (available < quantity) {
-            throw new BusinessException(String.format(
-                    "Stock insuffisant pour '%s' à %s : disponible=%d, demandé=%d",
-                    product.getName(), location.getName(), available, quantity),
-                    HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.movement.insufficientStock", product.getName(), location.getName(), available, quantity);
         }
         balance.setQuantity(available - quantity);
         product.setStockQuantity(product.getStockQuantity() - quantity);
@@ -277,8 +269,7 @@ public class StockMovementService {
 
     private Product lockProduct(Long productId) {
         return productRepository.findByIdForUpdate(productId)
-                .orElseThrow(() -> new BusinessException(
-                        "Produit introuvable (id=" + productId + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.product.notFound", String.valueOf(productId)));
     }
 
     private User currentUser() {

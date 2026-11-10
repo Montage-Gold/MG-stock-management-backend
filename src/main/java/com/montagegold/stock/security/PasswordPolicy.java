@@ -12,8 +12,7 @@ public final class PasswordPolicy {
     /** Variante pour un champ facultatif (vide = inchangé). */
     public static final String OPTIONAL_REGEX = "^$|" + REGEX;
 
-    public static final String MESSAGE =
-            "Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre";
+    public static final String MESSAGE = "{validation.password.policy}";
 
     private PasswordPolicy() {
     }

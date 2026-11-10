@@ -1,5 +1,6 @@
 package com.montagegold.stock.service;
 
+import com.montagegold.stock.config.Messages;
 import com.montagegold.stock.dto.CategoryResponse;
 import com.montagegold.stock.dto.LocationQuantity;
 import com.montagegold.stock.dto.ProductImportRow;
@@ -10,6 +11,7 @@ import com.montagegold.stock.dto.SupplierRequest;
 import com.montagegold.stock.enums.MovementType;
 import com.montagegold.stock.exception.BusinessException;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpStatus;
@@ -19,19 +21,25 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
+import java.util.Set;
 
 /**
  * Lecture et génération des fichiers Excel (modèles d'import, imports, exports).
- * Les montants sont exprimés en MRU.
+ * Les libellés suivent la langue de la requête ; les montants sont en MRU.
+ * Les imports acceptent les en-têtes et valeurs Oui/Non dans les deux langues.
  */
 @Service
+@RequiredArgsConstructor
 public class ExcelService {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final Set<String> FALSE_VALUES = Set.of("non", "no", "false", "0", "inactif", "inactive");
+
+    private final Messages messages;
 
     /** Ligne de fournisseur lue dans le fichier d'import. */
     public record SupplierImportRow(int row, SupplierRequest request) {
@@ -42,14 +50,15 @@ public class ExcelService {
     public void exportProductTemplate(List<CategoryResponse> categories, List<StorageLocationResponse> locations,
                                       HttpServletResponse response) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
-            Sheet sheet = workbook.createSheet("Produits");
-            String[] headers = {"Nom *", "Description", "Catégorie * (code ou nom)", "Seuil minimum",
-                    "Stock initial", "Lieu de stockage (si stock initial)", "Prix unitaire MRU (si stock initial)"};
+            Sheet sheet = workbook.createSheet(t("excel.sheet.products"));
+            String[] headers = headers("excel.col.nameRequired", "excel.col.description",
+                    "excel.col.categoryRequired", "excel.col.minThreshold", "excel.col.initialStock",
+                    "excel.col.initialLocation", "excel.col.initialPrice");
             writeHeader(workbook, sheet, headers);
 
             Row example = sheet.createRow(1);
-            example.createCell(0).setCellValue("Produit Exemple");
-            example.createCell(1).setCellValue("Description selon la nomenclature Montage Gold");
+            example.createCell(0).setCellValue(t("excel.example.product"));
+            example.createCell(1).setCellValue(t("excel.example.description"));
             example.createCell(2).setCellValue(categories.isEmpty() ? "INF" : categories.get(0).getCode());
             example.createCell(3).setCellValue(5);
             example.createCell(4).setCellValue(10);
@@ -58,8 +67,9 @@ public class ExcelService {
             autoSize(sheet, headers.length);
 
             // Feuille d'aide : valeurs acceptées pour les colonnes Catégorie et Lieu.
-            Sheet help = workbook.createSheet("Valeurs autorisées");
-            writeHeader(workbook, help, new String[]{"Code catégorie", "Nom catégorie", "", "Lieu de stockage"});
+            Sheet help = workbook.createSheet(t("excel.sheet.allowedValues"));
+            writeHeader(workbook, help, new String[]{t("excel.col.categoryCode"), t("excel.col.categoryName"), "",
+                    t("excel.col.location")});
             int max = Math.max(categories.size(), locations.size());
             for (int i = 0; i < max; i++) {
                 Row row = help.createRow(i + 1);
@@ -72,7 +82,7 @@ public class ExcelService {
                 }
             }
             autoSize(help, 4);
-            write(workbook, response, "modele_produits.xlsx");
+            write(workbook, response, t("excel.file.productTemplate"));
         }
     }
 
@@ -86,9 +96,9 @@ public class ExcelService {
                     continue;
                 }
                 List<String> errors = new ArrayList<>();
-                Integer minThreshold = readInteger(row.getCell(3), "Seuil minimum", errors);
-                Integer quantity = readInteger(row.getCell(4), "Stock initial", errors);
-                Double unitPrice = readDouble(row.getCell(6), "Prix unitaire", errors);
+                Integer minThreshold = readInteger(row.getCell(3), t("excel.col.minThreshold"), errors);
+                Integer quantity = readInteger(row.getCell(4), t("excel.col.initialStock"), errors);
+                Double unitPrice = readDouble(row.getCell(6), t("excel.col.unitPrice"), errors);
                 rows.add(new ProductImportRow(i + 1,
                         readString(row.getCell(0)),
                         readString(row.getCell(1)),
@@ -106,14 +116,18 @@ public class ExcelService {
     public void exportProducts(List<ProductResponse> products, List<StorageLocationResponse> locations,
                                HttpServletResponse response) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
-            Sheet sheet = workbook.createSheet("Produits");
-            List<String> headers = new ArrayList<>(List.of("Référence", "Ancienne référence", "Nom", "Description",
-                    "Catégorie", "Stock total"));
-            locations.forEach(l -> headers.add("Stock " + l.getName()));
-            headers.addAll(List.of("Seuil minimum", "PMP (MRU)", "Valeur du stock (MRU)", "En alerte"));
+            Sheet sheet = workbook.createSheet(t("excel.sheet.products"));
+            List<String> headers = new ArrayList<>(Arrays.asList(headers("excel.col.reference",
+                    "excel.col.legacyReference", "excel.col.name", "excel.col.description", "excel.col.category",
+                    "excel.col.totalStock")));
+            locations.forEach(l -> headers.add(t("excel.col.stockAt", l.getName())));
+            headers.addAll(Arrays.asList(headers("excel.col.minThreshold", "excel.col.pmp",
+                    "excel.col.stockValue", "excel.col.inAlert")));
             writeHeader(workbook, sheet, headers.toArray(String[]::new));
 
             CellStyle money = moneyStyle(workbook);
+            String yes = t("excel.yes");
+            String no = t("excel.no");
             int rowIdx = 1;
             for (ProductResponse p : products) {
                 Row row = sheet.createRow(rowIdx++);
@@ -132,10 +146,10 @@ public class ExcelService {
                 row.createCell(c++).setCellValue(p.getMinThreshold());
                 moneyCell(row, c++, p.getAverageUnitCost(), money);
                 moneyCell(row, c++, p.getStockValue(), money);
-                row.createCell(c).setCellValue(p.isInAlert() ? "Oui" : "Non");
+                row.createCell(c).setCellValue(p.isInAlert() ? yes : no);
             }
             autoSize(sheet, headers.size());
-            write(workbook, response, "produits.xlsx");
+            write(workbook, response, t("excel.file.products"));
         }
     }
 
@@ -144,13 +158,16 @@ public class ExcelService {
     public void exportMovements(List<StockMovementResponse> movements, HttpServletResponse response)
             throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
-            Sheet sheet = workbook.createSheet("Mouvements");
-            String[] headers = {"ID", "Date", "Produit", "Référence", "Type", "Quantité", "Lieu de stockage",
-                    "Permit", "Fournisseur / Destinataire", "Prix unitaire (MRU)", "Valeur (MRU)", "Commentaire",
-                    "Réf. externe", "Utilisateur", "Annule le mouvement", "Annulé par"};
+            Sheet sheet = workbook.createSheet(t("excel.sheet.movements"));
+            String[] headers = headers("excel.col.id", "excel.col.date", "excel.col.product", "excel.col.reference",
+                    "excel.col.type", "excel.col.quantity", "excel.col.location", "excel.col.permit",
+                    "excel.col.supplierRecipient", "excel.col.unitPrice", "excel.col.value", "excel.col.comment",
+                    "excel.col.externalReference", "excel.col.user", "excel.col.reverses", "excel.col.reversedBy");
             writeHeader(workbook, sheet, headers);
 
             CellStyle money = moneyStyle(workbook);
+            String entry = t("excel.type.IN");
+            String exit = t("excel.type.OUT");
             int rowIdx = 1;
             for (StockMovementResponse m : movements) {
                 Row row = sheet.createRow(rowIdx++);
@@ -158,7 +175,7 @@ public class ExcelService {
                 row.createCell(1).setCellValue(m.getMovementDate() != null ? m.getMovementDate().format(DATE_FMT) : "");
                 row.createCell(2).setCellValue(m.getProductName());
                 row.createCell(3).setCellValue(m.getProductReference());
-                row.createCell(4).setCellValue(m.getType() == MovementType.IN ? "Entrée" : "Sortie");
+                row.createCell(4).setCellValue(m.getType() == MovementType.IN ? entry : exit);
                 row.createCell(5).setCellValue(m.getQuantity());
                 row.createCell(6).setCellValue(nullToEmpty(m.getStorageLocationName()));
                 row.createCell(7).setCellValue(nullToEmpty(m.getPermitCode()));
@@ -173,7 +190,7 @@ public class ExcelService {
                 row.createCell(15).setCellValue(m.getReversedById() != null ? "#" + m.getReversedById() : "");
             }
             autoSize(sheet, headers.length);
-            write(workbook, response, "mouvements_stock.xlsx");
+            write(workbook, response, t("excel.file.movements"));
         }
     }
 
@@ -181,17 +198,18 @@ public class ExcelService {
 
     public void exportSupplierTemplate(HttpServletResponse response) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
-            Sheet sheet = workbook.createSheet("Fournisseurs");
-            String[] headers = {"NIF *", "Nom *", "Téléphone", "E-mail", "Adresse"};
+            Sheet sheet = workbook.createSheet(t("excel.sheet.suppliers"));
+            String[] headers = headers("excel.col.nifRequired", "excel.col.nameRequired", "excel.col.phone",
+                    "excel.col.email", "excel.col.address");
             writeHeader(workbook, sheet, headers);
             Row example = sheet.createRow(1);
             example.createCell(0).setCellValue("FRS-001");
-            example.createCell(1).setCellValue("Fournisseur Exemple");
+            example.createCell(1).setCellValue(t("excel.example.supplier"));
             example.createCell(2).setCellValue("+222 XX XX XX XX");
             example.createCell(3).setCellValue("contact@exemple.mr");
-            example.createCell(4).setCellValue("Adresse du fournisseur");
+            example.createCell(4).setCellValue(t("excel.example.address"));
             autoSize(sheet, headers.length);
-            write(workbook, response, "modele_fournisseurs.xlsx");
+            write(workbook, response, t("excel.file.supplierTemplate"));
         }
     }
 
@@ -220,15 +238,15 @@ public class ExcelService {
 
     public void exportPermitTemplate(HttpServletResponse response) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
-            Sheet sheet = workbook.createSheet("Permits");
-            String[] headers = {"ID permit *", "Libellé", "Actif (Oui/Non)"};
+            Sheet sheet = workbook.createSheet(t("excel.sheet.permits"));
+            String[] headers = headers("excel.col.permitIdRequired", "excel.col.label", "excel.col.activeYesNo");
             writeHeader(workbook, sheet, headers);
             Row example = sheet.createRow(1);
             example.createCell(0).setCellValue("PERMIT-001");
-            example.createCell(1).setCellValue("Libellé du permit");
-            example.createCell(2).setCellValue("Oui");
+            example.createCell(1).setCellValue(t("excel.example.permitLabel"));
+            example.createCell(2).setCellValue(t("excel.yes"));
             autoSize(sheet, headers.length);
-            write(workbook, response, "modele_permits.xlsx");
+            write(workbook, response, t("excel.file.permitTemplate"));
         }
     }
 
@@ -242,8 +260,7 @@ public class ExcelService {
                     continue;
                 }
                 String active = readString(row.getCell(2));
-                boolean isActive = active == null
-                        || !List.of("non", "no", "false", "0", "inactif").contains(active.toLowerCase(Locale.ROOT));
+                boolean isActive = active == null || !FALSE_VALUES.contains(active.toLowerCase(Locale.ROOT));
                 rows.add(new PermitService.PermitImportRow(i + 1, readString(row.getCell(0)),
                         readString(row.getCell(1)), isActive));
             }
@@ -253,14 +270,22 @@ public class ExcelService {
 
     // ================================================================= outils
 
+    private String t(String code, Object... args) {
+        return messages.get(code, args);
+    }
+
+    private String[] headers(String... codes) {
+        return Arrays.stream(codes).map(this::t).toArray(String[]::new);
+    }
+
     private Workbook open(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
-            throw new BusinessException("Le fichier est vide", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.excel.empty");
         }
         try {
             return WorkbookFactory.create(file.getInputStream());
         } catch (IOException | RuntimeException e) {
-            throw new BusinessException("Fichier Excel illisible (format .xlsx attendu)", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.excel.unreadable");
         }
     }
 
@@ -345,22 +370,22 @@ public class ExcelService {
     }
 
     private Integer readInteger(Cell cell, String column, List<String> errors) {
-        Double value = readNumber(cell, column, errors, Double::parseDouble);
+        Double value = readNumber(cell, column, errors);
         if (value == null) {
             return null;
         }
         if (value != Math.rint(value)) {
-            errors.add(column + " : nombre entier attendu");
+            errors.add(t("error.import.integerExpected", column));
             return null;
         }
         return value.intValue();
     }
 
     private Double readDouble(Cell cell, String column, List<String> errors) {
-        return readNumber(cell, column, errors, Double::parseDouble);
+        return readNumber(cell, column, errors);
     }
 
-    private Double readNumber(Cell cell, String column, List<String> errors, Function<String, Double> parser) {
+    private Double readNumber(Cell cell, String column, List<String> errors) {
         if (cell == null) {
             return null;
         }
@@ -373,9 +398,9 @@ public class ExcelService {
             return null;
         }
         try {
-            return parser.apply(text.replace(" ", "").replace(",", "."));
+            return Double.parseDouble(text.replace(" ", "").replace(",", "."));
         } catch (NumberFormatException e) {
-            errors.add(column + " : nombre attendu (valeur lue : « " + text + " »)");
+            errors.add(t("error.import.numberExpected", column, text));
             return null;
         }
     }

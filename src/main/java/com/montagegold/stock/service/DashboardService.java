@@ -32,7 +32,6 @@ public class DashboardService {
         return DashboardStats.builder()
                 .totalProducts(productRepository.count())
                 .productsInAlert(productRepository.countProductsInAlert())
-                .totalQuantity((int) productRepository.sumStockQuantity())
                 // Valeur du stock = somme (quantité x PMP), affichée en MRU.
                 .stockValue(Currency.toMru(productRepository.sumStockValue()))
                 .monthlyEntries(movementRepository.countByTypeSince(MovementType.IN, startOfMonth))

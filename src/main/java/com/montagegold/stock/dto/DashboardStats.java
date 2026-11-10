@@ -11,7 +11,6 @@ public class DashboardStats {
 
     private long totalProducts;
     private long productsInAlert;
-    private int totalQuantity;
     private double stockValue;
     private long monthlyEntries;
     private long monthlyExits;

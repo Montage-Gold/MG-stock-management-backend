@@ -1,6 +1,8 @@
 package com.montagegold.stock.exception;
 
+import com.montagegold.stock.config.TestMessages;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,17 +17,31 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GlobalExceptionHandlerTest {
 
-    private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+    private final GlobalExceptionHandler handler = new GlobalExceptionHandler(TestMessages.create());
 
     @Test
-    void businessExceptionKeepsItsStatusAndMessage() {
-        BusinessException ex = new BusinessException("Product not found (id=5)", HttpStatus.NOT_FOUND);
+    void businessExceptionIsTranslatedInTheRequestLanguage() {
+        BusinessException ex = new BusinessException(HttpStatus.NOT_FOUND, "error.product.notFound", "5");
 
-        ResponseEntity<Map<String, Object>> response = handler.handleBusinessException(ex);
+        LocaleContextHolder.setLocale(java.util.Locale.FRENCH);
+        ResponseEntity<Map<String, Object>> fr = handler.handleBusinessException(ex);
+        LocaleContextHolder.setLocale(java.util.Locale.ENGLISH);
+        ResponseEntity<Map<String, Object>> en = handler.handleBusinessException(ex);
+        LocaleContextHolder.resetLocaleContext();
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody()).containsEntry("status", 404)
-                .containsEntry("message", "Product not found (id=5)");
+        assertThat(fr.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(fr.getBody()).containsEntry("status", 404)
+                .containsEntry("message", "Produit introuvable (id=5)");
+        assertThat(en.getBody()).containsEntry("message", "Product not found (id=5)");
+    }
+
+    @Test
+    void apostrophesAreRenderedOnce() {
+        LocaleContextHolder.setLocale(java.util.Locale.FRENCH);
+        ResponseEntity<Map<String, Object>> response = handler.handleBusinessException(
+                new BusinessException(HttpStatus.CONFLICT, "error.user.usernameExists"));
+        LocaleContextHolder.resetLocaleContext();
+        assertThat(response.getBody()).containsEntry("message", "Ce nom d'utilisateur existe déjà");
     }
 
     @Test

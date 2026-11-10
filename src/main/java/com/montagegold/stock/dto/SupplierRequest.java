@@ -10,21 +10,21 @@ import lombok.Setter;
 @Setter
 public class SupplierRequest {
 
-    @NotBlank(message = "Le NIF est requis")
-    @Size(max = 50, message = "Le NIF ne doit pas dépasser 50 caractères")
+    @NotBlank(message = "{validation.required.nif}")
+    @Size(max = 50, message = "{validation.size.nif}")
     private String nif;
 
-    @NotBlank(message = "Le nom du fournisseur est requis")
-    @Size(max = 100, message = "Le nom ne doit pas dépasser 100 caractères")
+    @NotBlank(message = "{validation.required.supplierName}")
+    @Size(max = 100, message = "{validation.size.name100}")
     private String name;
 
-    @Size(max = 20, message = "Le téléphone ne doit pas dépasser 20 caractères")
+    @Size(max = 20, message = "{validation.size.phone}")
     private String phone;
 
-    @Email(message = "L'adresse e-mail n'est pas valide")
-    @Size(max = 100, message = "L'e-mail ne doit pas dépasser 100 caractères")
+    @Email(message = "{validation.email}")
+    @Size(max = 100, message = "{validation.size.email}")
     private String email;
 
-    @Size(max = 255, message = "L'adresse ne doit pas dépasser 255 caractères")
+    @Size(max = 255, message = "{validation.size.address}")
     private String address;
 }

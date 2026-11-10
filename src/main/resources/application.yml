@@ -9,6 +9,18 @@ spring:
     # d'environnement restent prioritaires sur ce fichier.
     import: optional:file:./.env.local[.properties]
 
+  # Messages de l'API traduits (messages.properties = français, messages_en.properties).
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+    always-use-message-format: true
+
+  # Langue lue dans l'en-tête Accept-Language envoyé par l'interface ; français par défaut.
+  web:
+    locale: fr
+    locale-resolver: accept-header
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/stock_management}
     username: ${DB_USERNAME:postgres}

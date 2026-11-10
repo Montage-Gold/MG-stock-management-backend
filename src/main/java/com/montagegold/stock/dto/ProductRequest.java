@@ -12,17 +12,17 @@ import lombok.Setter;
 @Setter
 public class ProductRequest {
 
-    @NotBlank(message = "Le nom du produit est requis")
-    @Size(max = 100, message = "Le nom ne doit pas dépasser 100 caractères")
+    @NotBlank(message = "{validation.required.productName}")
+    @Size(max = 100, message = "{validation.size.name100}")
     private String name;
 
-    @Size(max = 255, message = "La description ne doit pas dépasser 255 caractères")
+    @Size(max = 255, message = "{validation.size.description255}")
     private String description;
 
-    @NotNull(message = "La catégorie est requise")
+    @NotNull(message = "{validation.required.category}")
     private Long categoryId;
 
-    @NotNull(message = "Le seuil minimum est requis")
-    @Min(value = 0, message = "Le seuil minimum ne peut pas être négatif")
+    @NotNull(message = "{validation.required.minThreshold}")
+    @Min(value = 0, message = "{validation.min.minThreshold}")
     private Integer minThreshold;
 }

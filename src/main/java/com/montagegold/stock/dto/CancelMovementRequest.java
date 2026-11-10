@@ -8,6 +8,6 @@ import lombok.Setter;
 @Setter
 public class CancelMovementRequest {
 
-    @Size(max = 255, message = "Le motif ne doit pas dépasser 255 caractères")
+    @Size(max = 255, message = "{validation.size.reason}")
     private String reason;
 }

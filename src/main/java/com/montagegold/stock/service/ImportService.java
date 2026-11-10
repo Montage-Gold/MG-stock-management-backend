@@ -1,5 +1,6 @@
 package com.montagegold.stock.service;
 
+import com.montagegold.stock.config.Messages;
 import com.montagegold.stock.dto.ImportReport;
 import com.montagegold.stock.dto.ProductImportRow;
 import com.montagegold.stock.dto.SupplierRequest;
@@ -31,6 +32,7 @@ public class ImportService {
     private final ProductService productService;
     private final SupplierService supplierService;
     private final Validator validator;
+    private final Messages messages;
 
     public ImportReport importProducts(List<ProductImportRow> rows) {
         int created = 0;
@@ -40,10 +42,10 @@ public class ImportService {
                 productService.createFromImport(row);
                 created++;
             } catch (BusinessException e) {
-                errors.add(new ImportReport.RowError(row.row(), e.getMessage()));
+                errors.add(new ImportReport.RowError(row.row(), messages.get(e)));
             } catch (RuntimeException e) {
                 log.warn("Product import failed on row {}", row.row(), e);
-                errors.add(new ImportReport.RowError(row.row(), "Erreur inattendue lors de l'enregistrement"));
+                errors.add(new ImportReport.RowError(row.row(), messages.get("error.unexpectedRow")));
             }
         }
         return new ImportReport(rows.size(), created, 0, errors.size(), errors);
@@ -66,10 +68,10 @@ public class ImportService {
                 supplierService.create(request);
                 created++;
             } catch (BusinessException e) {
-                errors.add(new ImportReport.RowError(row.row(), e.getMessage()));
+                errors.add(new ImportReport.RowError(row.row(), messages.get(e)));
             } catch (RuntimeException e) {
                 log.warn("Supplier import failed on row {}", row.row(), e);
-                errors.add(new ImportReport.RowError(row.row(), "Erreur inattendue lors de l'enregistrement"));
+                errors.add(new ImportReport.RowError(row.row(), messages.get("error.unexpectedRow")));
             }
         }
         return new ImportReport(rows.size(), created, 0, errors.size(), errors);

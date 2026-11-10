@@ -45,14 +45,13 @@ public class UserService {
 
     public User getByUsername(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new BusinessException(
-                        "Utilisateur introuvable : " + username, HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.user.notFoundName", username));
     }
 
     @Transactional
     public UserResponse create(UserRequest request) {
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new BusinessException("Ce nom d'utilisateur existe déjà", HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.user.usernameExists");
         }
         User user = User.builder()
                 .username(request.getUsername())
@@ -71,22 +70,20 @@ public class UserService {
         userRepository.findByUsername(request.getUsername())
                 .filter(u -> !u.getId().equals(id))
                 .ifPresent(u -> {
-                    throw new BusinessException("Ce nom d'utilisateur existe déjà", HttpStatus.CONFLICT);
+                    throw new BusinessException(HttpStatus.CONFLICT, "error.user.usernameExists");
                 });
 
         // Interdiction de se desactiver soi-meme ni de retirer le dernier administrateur actif.
         boolean selfDeactivation = !request.isActive() && user.isActive()
                 && user.getId().equals(currentUserId());
         if (selfDeactivation) {
-            throw new BusinessException(
-                    "Vous ne pouvez pas désactiver votre propre compte", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.user.selfDeactivation");
         }
 
         boolean losesActiveAdmin = user.getRole() == Role.ADMIN && user.isActive()
                 && (request.getRole() != Role.ADMIN || !request.isActive());
         if (losesActiveAdmin && remainingActiveAdmins(user) == 0) {
-            throw new BusinessException(
-                    "Au moins un compte administrateur doit rester actif", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.user.lastAdmin");
         }
 
         user.setUsername(request.getUsername());
@@ -105,12 +102,10 @@ public class UserService {
         User user = getById(id);
 
         if (user.isActive() && user.getId().equals(currentUserId())) {
-            throw new BusinessException(
-                    "Vous ne pouvez pas désactiver votre propre compte", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.user.selfDeactivation");
         }
         if (user.isActive() && user.getRole() == Role.ADMIN && remainingActiveAdmins(user) == 0) {
-            throw new BusinessException(
-                    "Au moins un compte administrateur doit rester actif", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.user.lastAdmin");
         }
 
         user.setActive(!user.isActive());
@@ -122,17 +117,13 @@ public class UserService {
         User user = getById(id);
 
         if (user.getId().equals(currentUserId())) {
-            throw new BusinessException(
-                    "Vous ne pouvez pas supprimer votre propre compte", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.user.selfDeletion");
         }
         if (stockMovementRepository.existsByUserId(id)) {
-            throw new BusinessException(
-                    "Impossible de supprimer cet utilisateur : il a saisi des mouvements de stock",
-                    HttpStatus.CONFLICT);
+            throw new BusinessException(HttpStatus.CONFLICT, "error.user.hasMovements");
         }
         if (user.isActive() && user.getRole() == Role.ADMIN && remainingActiveAdmins(user) == 0) {
-            throw new BusinessException(
-                    "Au moins un compte administrateur doit rester actif", HttpStatus.BAD_REQUEST);
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "error.user.lastAdmin");
         }
         userRepository.deleteById(id);
     }
@@ -190,8 +181,7 @@ public class UserService {
 
     private User getById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(
-                        "Utilisateur introuvable (id=" + id + ")", HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "error.user.notFoundId", String.valueOf(id)));
     }
 
     private UserResponse toResponse(User u) {
@@ -201,6 +191,7 @@ public class UserService {
                 .fullName(u.getFullName())
                 .role(u.getRole())
                 .active(u.isActive())
+                .language(u.getLanguage())
                 .build();
     }
 }

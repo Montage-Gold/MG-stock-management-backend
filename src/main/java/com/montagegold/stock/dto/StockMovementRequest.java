@@ -12,35 +12,35 @@ import lombok.Setter;
 @Setter
 public class StockMovementRequest {
 
-    @NotNull(message = "Le produit est requis")
+    @NotNull(message = "{validation.required.product}")
     private Long productId;
 
-    @NotNull(message = "Le type de mouvement est requis")
+    @NotNull(message = "{validation.required.movementType}")
     private MovementType type;
 
-    @NotNull(message = "La quantité est requise")
-    @Min(value = 1, message = "La quantité doit être au moins 1")
+    @NotNull(message = "{validation.required.quantity}")
+    @Min(value = 1, message = "{validation.min.quantity}")
     private Integer quantity;
 
     /** Lieu de destination (entrée) ou de sortie (sortie). */
-    @NotNull(message = "Le lieu de stockage est requis")
+    @NotNull(message = "{validation.required.location}")
     private Long storageLocationId;
 
     /** Obligatoire pour une sortie. */
     private Long permitId;
 
-    @Size(max = 255, message = "Le commentaire ne doit pas dépasser 255 caractères")
+    @Size(max = 255, message = "{validation.size.comment}")
     private String reason;
 
-    @Size(max = 100, message = "La référence externe ne doit pas dépasser 100 caractères")
+    @Size(max = 100, message = "{validation.size.externalReference}")
     private String externalReference;
 
-    @Size(max = 150, message = "Le destinataire ne doit pas dépasser 150 caractères")
+    @Size(max = 150, message = "{validation.size.recipient}")
     private String recipient;
 
     private Long supplierId;
 
     /** Prix unitaire en MRU, optionnel ; à l'entrée il alimente le PMP. Ignoré pour une sortie. */
-    @DecimalMin(value = "0.01", message = "Le prix unitaire doit être supérieur à 0")
+    @DecimalMin(value = "0.01", message = "{validation.min.unitPrice}")
     private Double unitPrice;
 }
