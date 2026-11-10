@@ -1,7 +1,8 @@
 package com.montagegold.stock.dto.auth;
 
+import com.montagegold.stock.security.PasswordPolicy;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,6 +14,6 @@ public class ChangePasswordRequest {
     private String currentPassword;
 
     @NotBlank(message = "Le nouveau mot de passe est requis")
-    @Size(min = 6, message = "Le nouveau mot de passe doit contenir au moins 6 caractères")
+    @Pattern(regexp = PasswordPolicy.REGEX, message = PasswordPolicy.MESSAGE)
     private String newPassword;
 }

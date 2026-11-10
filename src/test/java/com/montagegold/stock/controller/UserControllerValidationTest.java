@@ -87,11 +87,22 @@ class UserControllerValidationTest {
     }
 
     @Test
+    void createWithPasswordWithoutDigitIsRejected() throws Exception {
+        mockMvc.perform(post("/api/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"bob","password":"abcdefghij","fullName":"Bob","role":"MANAGEMENT","active":true}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.password").exists());
+    }
+
+    @Test
     void createWithValidPayloadIsAccepted() throws Exception {
         mockMvc.perform(post("/api/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username":"bob","password":"secret1","fullName":"Bob","role":"MANAGEMENT","active":true}
+                                {"username":"bob","password":"secret12","fullName":"Bob","role":"MANAGEMENT","active":true}
                                 """))
                 .andExpect(status().isCreated());
 

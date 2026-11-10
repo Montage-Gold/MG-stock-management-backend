@@ -1,7 +1,7 @@
 package com.montagegold.stock.controller;
 
 import com.montagegold.stock.dto.DashboardStats;
-import com.montagegold.stock.dto.ProductResponse;
+import com.montagegold.stock.dto.RestockItem;
 import com.montagegold.stock.service.DashboardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +23,12 @@ public class DashboardController {
         return ResponseEntity.ok(dashboardService.getStats());
     }
 
-    /** Produits en alerte (stock <= seuil) — ancien GET /products/alerts. */
+    /**
+     * Liste de réapprovisionnement : produits en alerte (stock <= seuil) triés par
+     * criticité, avec le fournisseur habituel si disponible.
+     */
     @GetMapping("/alerts")
-    public ResponseEntity<List<ProductResponse>> productsInAlert() {
-        return ResponseEntity.ok(dashboardService.getProductsInAlert());
+    public ResponseEntity<List<RestockItem>> restockList() {
+        return ResponseEntity.ok(dashboardService.getRestockList());
     }
 }

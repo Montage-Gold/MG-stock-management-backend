@@ -1,5 +1,6 @@
 package com.montagegold.stock.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -19,6 +20,10 @@ public class SupplierRequest {
 
     @Size(max = 20, message = "Le téléphone ne doit pas dépasser 20 caractères")
     private String phone;
+
+    @Email(message = "L'adresse e-mail n'est pas valide")
+    @Size(max = 100, message = "L'e-mail ne doit pas dépasser 100 caractères")
+    private String email;
 
     @Size(max = 255, message = "L'adresse ne doit pas dépasser 255 caractères")
     private String address;

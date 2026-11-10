@@ -1,9 +1,11 @@
 package com.montagegold.stock.controller;
 
+import com.montagegold.stock.dto.ImportReport;
 import com.montagegold.stock.dto.SupplierLiteResponse;
 import com.montagegold.stock.dto.SupplierRequest;
 import com.montagegold.stock.dto.SupplierResponse;
 import com.montagegold.stock.service.ExcelService;
+import com.montagegold.stock.service.ImportService;
 import com.montagegold.stock.service.SupplierService;
 import com.montagegold.stock.util.PageableFactory;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,7 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -29,6 +30,7 @@ public class SupplierController {
 
     private final SupplierService supplierService;
     private final ExcelService excelService;
+    private final ImportService importService;
 
     @GetMapping
     public ResponseEntity<Page<SupplierResponse>> findAll(
@@ -75,23 +77,8 @@ public class SupplierController {
 
     @PostMapping("/import")
     @PreAuthorize("hasRole('ADMIN') or hasRole('MANAGEMENT')")
-    public ResponseEntity<Map<String, Object>> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
-        List<SupplierRequest> parsed = excelService.parseSupplierImport(file);
-        int created = 0;
-        int skipped = 0;
-        for (SupplierRequest req : parsed) {
-            try {
-                supplierService.create(req);
-                created++;
-            } catch (Exception e) {
-                skipped++;
-            }
-        }
-        return ResponseEntity.ok(Map.of(
-                "created", created,
-                "skipped", skipped,
-                "total", parsed.size()
-        ));
+    public ResponseEntity<ImportReport> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
+        return ResponseEntity.ok(importService.importSuppliers(excelService.parseSupplierImport(file)));
     }
 
     @GetMapping("/export/template")

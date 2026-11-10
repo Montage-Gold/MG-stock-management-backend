@@ -94,6 +94,8 @@ public class SupplierService {
         supplier.setNif(request.getNif());
         supplier.setName(request.getName());
         supplier.setPhone(request.getPhone());
+        supplier.setEmail(request.getEmail() != null && !request.getEmail().isBlank()
+                ? request.getEmail().trim() : null);
         supplier.setAddress(request.getAddress());
         return supplier;
     }
@@ -108,6 +110,7 @@ public class SupplierService {
                 .nif(s.getNif())
                 .name(s.getName())
                 .phone(s.getPhone())
+                .email(s.getEmail())
                 .address(s.getAddress())
                 .createdDate(s.getCreatedDate())
                 .build();

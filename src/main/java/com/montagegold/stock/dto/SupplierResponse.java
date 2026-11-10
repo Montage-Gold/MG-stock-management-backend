@@ -15,6 +15,7 @@ public class SupplierResponse {
     private String nif;
     private String name;
     private String phone;
+    private String email;
     private String address;
     private LocalDateTime createdDate;
 }

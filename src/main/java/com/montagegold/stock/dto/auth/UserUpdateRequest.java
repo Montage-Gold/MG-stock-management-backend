@@ -1,6 +1,8 @@
 package com.montagegold.stock.dto.auth;
 
 import com.montagegold.stock.enums.Role;
+import com.montagegold.stock.security.PasswordPolicy;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -19,7 +21,7 @@ public class UserUpdateRequest {
     @Size(min = 3, max = 50, message = "Le nom d'utilisateur doit contenir entre 3 et 50 caractères")
     private String username;
 
-    @Size(min = 6, message = "Le mot de passe doit contenir au moins 6 caractères")
+    @Pattern(regexp = PasswordPolicy.OPTIONAL_REGEX, message = PasswordPolicy.MESSAGE)
     private String password;
 
     @NotBlank(message = "Le nom complet est requis")

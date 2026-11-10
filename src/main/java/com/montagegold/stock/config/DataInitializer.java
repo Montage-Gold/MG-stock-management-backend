@@ -1,24 +1,36 @@
 package com.montagegold.stock.config;
 
 import com.montagegold.stock.entity.Category;
-import com.montagegold.stock.entity.StockMovement;
-import com.montagegold.stock.entity.Supplier;
+import com.montagegold.stock.entity.Permit;
 import com.montagegold.stock.entity.Product;
+import com.montagegold.stock.entity.StockBalance;
+import com.montagegold.stock.entity.StockMovement;
+import com.montagegold.stock.entity.StorageLocation;
+import com.montagegold.stock.entity.Supplier;
 import com.montagegold.stock.entity.User;
 import com.montagegold.stock.enums.MovementType;
 import com.montagegold.stock.enums.Role;
 import com.montagegold.stock.repository.CategoryRepository;
-import com.montagegold.stock.repository.StockMovementRepository;
-import com.montagegold.stock.repository.SupplierRepository;
+import com.montagegold.stock.repository.PermitRepository;
 import com.montagegold.stock.repository.ProductRepository;
+import com.montagegold.stock.repository.StockBalanceRepository;
+import com.montagegold.stock.repository.StockMovementRepository;
+import com.montagegold.stock.repository.StorageLocationRepository;
+import com.montagegold.stock.repository.SupplierRepository;
 import com.montagegold.stock.repository.UserRepository;
+import com.montagegold.stock.util.Currency;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Données de démonstration, uniquement sur une base vide. Les lieux de stockage
+ * (NKTT, Zouerate, Camp) sont créés par la migration V4.
+ */
 @Slf4j
 @Component
 // Les comptes/produits de demonstration ne doivent jamais etre crees en production :
@@ -32,34 +44,48 @@ public class DataInitializer implements CommandLineRunner {
     private final SupplierRepository supplierRepository;
     private final CategoryRepository categoryRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final StockBalanceRepository stockBalanceRepository;
+    private final StorageLocationRepository storageLocationRepository;
+    private final PermitRepository permitRepository;
     private final PasswordEncoder passwordEncoder;
 
-    private Category category(String name) {
+    private Category category(String name, String code) {
         return categoryRepository.findByNameIgnoreCase(name)
-                .orElseGet(() -> categoryRepository.save(Category.builder().name(name).build()));
+                .orElseGet(() -> categoryRepository.save(Category.builder().name(name).code(code).build()));
     }
 
-    private void seedProduct(User user, Category category, String reference, String name,
-                             String description, int initialQuantity, int minThreshold,
-                             double unitPrice) {
+    /** Produit avec une entrée « Inventaire initial » (prix en MRU) dans le lieu donné. */
+    private void seedProduct(User user, Category category, StorageLocation location, String name,
+                             String description, int initialQuantity, int minThreshold, double unitPriceMru) {
+        int sequence = category.getLastSequence() + 1;
+        category.setLastSequence(sequence);
+        categoryRepository.save(category);
+
+        double priceMro = Currency.toMro(unitPriceMru);
         Product product = productRepository.save(Product.builder()
-                .reference(reference).name(name).description(description)
-                .category(category).stockQuantity(0)
-                .minThreshold(minThreshold).unitPrice(unitPrice)
+                .reference(String.format("%s-%03d", category.getCode(), sequence))
+                .name(name).description(description)
+                .category(category).stockQuantity(initialQuantity)
+                .minThreshold(minThreshold)
+                .averageUnitCost(initialQuantity > 0 ? priceMro : 0.0)
                 .build());
         if (initialQuantity > 0) {
+            stockBalanceRepository.save(StockBalance.builder()
+                    .product(product).storageLocation(location).quantity(initialQuantity).build());
             stockMovementRepository.save(StockMovement.builder()
                     .product(product)
                     .type(MovementType.IN)
                     .quantity(initialQuantity)
+                    .storageLocation(location)
                     .reason("Inventaire initial")
-                    .unitPrice(product.getUnitPrice())
+                    .unitPrice(priceMro)
                     .user(user)
                     .build());
         }
     }
 
     @Override
+    @Transactional
     public void run(String... args) {
         if (userRepository.count() == 0) {
             userRepository.save(User.builder()
@@ -80,15 +106,22 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         if (productRepository.count() == 0) {
+            StorageLocation nktt = storageLocationRepository.findByNameIgnoreCase("NKTT").orElse(null);
+            StorageLocation zouerate = storageLocationRepository.findByNameIgnoreCase("Zouerate").orElse(nktt);
             userRepository.findByUsername("admin").ifPresent(admin -> {
-                seedProduct(admin, category("IT"), "REF-001", "HP Portable Laptop",
-                        "HP ProBook 15 inches - i5 8GB RAM", 15, 5, 450000.0);
-                seedProduct(admin, category("IT"), "REF-002", "Canon Printer",
-                        "Mono laser printer", 3, 5, 180000.0);
-                seedProduct(admin, category("Stationery"), "REF-003", "A4 Paper Ream",
-                        "Office paper 80g - pack of 500 sheets", 120, 30, 3500.0);
-                seedProduct(admin, category("Consumables"), "REF-004", "Black Toner",
-                        "Compatible toner cartridge for Canon", 8, 10, 25000.0);
+                if (nktt == null) {
+                    return;
+                }
+                Category it = category("Informatique", "INF");
+                Category stationery = category("Fournitures de bureau", "FOB");
+                seedProduct(admin, it, nktt, "HP Portable Laptop",
+                        "HP ProBook 15 inches - i5 8GB RAM", 15, 5, 45000.0);
+                seedProduct(admin, it, zouerate, "Canon Printer",
+                        "Mono laser printer", 3, 5, 18000.0);
+                seedProduct(admin, stationery, nktt, "A4 Paper Ream",
+                        "Office paper 80g - pack of 500 sheets", 120, 30, 350.0);
+                seedProduct(admin, it, nktt, "Black Toner",
+                        "Compatible toner cartridge for Canon", 8, 10, 2500.0);
             });
             log.info("Sample products created");
         }
@@ -96,7 +129,7 @@ public class DataInitializer implements CommandLineRunner {
         if (supplierRepository.count() == 0) {
             supplierRepository.save(Supplier.builder()
                     .nif("FRS-001").name("TechnoImport SARL")
-                    .phone("+222 45 25 12 34")
+                    .phone("+222 45 25 12 34").email("contact@technoimport.mr")
                     .address("Industrial zone, Nouakchott").build());
 
             supplierRepository.save(Supplier.builder()
@@ -109,6 +142,12 @@ public class DataInitializer implements CommandLineRunner {
                     .phone("+222 46 33 21 09").build());
 
             log.info("Sample suppliers created");
+        }
+
+        if (permitRepository.count() == 0) {
+            permitRepository.save(Permit.builder().code("PERMIT-DEMO-01").label("Permit de démonstration 1").build());
+            permitRepository.save(Permit.builder().code("PERMIT-DEMO-02").label("Permit de démonstration 2").build());
+            log.info("Sample permits created");
         }
     }
 }

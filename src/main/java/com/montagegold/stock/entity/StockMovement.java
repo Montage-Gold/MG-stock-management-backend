@@ -29,6 +29,16 @@ public class StockMovement {
     @Column(nullable = false, length = 10)
     private MovementType type;
 
+    /** Lieu de destination (entrée) ou de sortie (sortie). */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "storage_location_id", nullable = false)
+    private StorageLocation storageLocation;
+
+    /** Permit : obligatoire pour une sortie. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "permit_id")
+    private Permit permit;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "supplier_id")
     private Supplier supplier;
@@ -48,6 +58,7 @@ public class StockMovement {
     @Column(length = 100)
     private String externalReference;
 
+    /** Prix de valorisation en MRO : prix d'entrée, ou PMP en vigueur pour une sortie. */
     @Column(nullable = false)
     private Double unitPrice;
 

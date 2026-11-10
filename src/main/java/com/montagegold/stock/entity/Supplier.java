@@ -27,6 +27,9 @@ public class Supplier {
     @Column(length = 20)
     private String phone;
 
+    @Column(length = 100)
+    private String email;
+
     @Column(length = 255)
     private String address;
 

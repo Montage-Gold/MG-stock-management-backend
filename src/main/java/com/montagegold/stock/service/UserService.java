@@ -9,6 +9,7 @@ import com.montagegold.stock.enums.Role;
 import com.montagegold.stock.exception.BusinessException;
 import com.montagegold.stock.repository.StockMovementRepository;
 import com.montagegold.stock.repository.UserRepository;
+import com.montagegold.stock.security.PasswordPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -159,12 +160,17 @@ public class UserService {
         return activeAdmins - (counted ? 1 : 0);
     }
 
-    private static String generateTemporaryPassword() {
-        StringBuilder sb = new StringBuilder(TEMP_PASSWORD_LENGTH);
-        for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
-            sb.append(TEMP_PASSWORD_ALPHABET.charAt(SECURE_RANDOM.nextInt(TEMP_PASSWORD_ALPHABET.length())));
-        }
-        return sb.toString();
+    /** Mot de passe temporaire conforme à la politique (au moins une lettre et un chiffre). */
+    static String generateTemporaryPassword() {
+        String candidate;
+        do {
+            StringBuilder sb = new StringBuilder(TEMP_PASSWORD_LENGTH);
+            for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
+                sb.append(TEMP_PASSWORD_ALPHABET.charAt(SECURE_RANDOM.nextInt(TEMP_PASSWORD_ALPHABET.length())));
+            }
+            candidate = sb.toString();
+        } while (!candidate.matches(PasswordPolicy.REGEX));
+        return candidate;
     }
 
     private String currentActor() {

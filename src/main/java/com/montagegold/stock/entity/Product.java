@@ -19,9 +19,13 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank(message = "La référence est requise")
+    /** Référence générée : code de la catégorie + séquence propre à la catégorie (ex. INF-001). */
     @Column(nullable = false, unique = true, length = 50)
     private String reference;
+
+    /** Référence d'avant la renumérotation par catégorie (traçabilité). */
+    @Column(length = 50)
+    private String legacyReference;
 
     @NotBlank(message = "Le nom du produit est requis")
     @Column(nullable = false, length = 100)
@@ -30,10 +34,11 @@ public class Product {
     @Column(length = 255)
     private String description;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
+    /** Stock total, tous lieux confondus (somme des StockBalance). */
     @Builder.Default
     @Min(value = 0, message = "La quantité ne peut pas être négative")
     @Column(nullable = false)
@@ -44,10 +49,10 @@ public class Product {
     @Column(nullable = false)
     private Integer minThreshold;
 
-    @NotNull(message = "Le prix unitaire est requis")
-    @DecimalMin(value = "0.0", inclusive = false, message = "Le prix doit être supérieur à 0")
+    /** Prix moyen pondéré (PMP) en MRO, tous lieux confondus ; calculé, jamais saisi. */
+    @Builder.Default
     @Column(nullable = false)
-    private Double unitPrice;
+    private Double averageUnitCost = 0.0;
 
     @Column(nullable = false)
     private LocalDateTime createdDate;

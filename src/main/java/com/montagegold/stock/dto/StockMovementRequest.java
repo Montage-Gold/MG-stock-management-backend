@@ -22,7 +22,14 @@ public class StockMovementRequest {
     @Min(value = 1, message = "La quantité doit être au moins 1")
     private Integer quantity;
 
-    @Size(max = 255, message = "Le motif ne doit pas dépasser 255 caractères")
+    /** Lieu de destination (entrée) ou de sortie (sortie). */
+    @NotNull(message = "Le lieu de stockage est requis")
+    private Long storageLocationId;
+
+    /** Obligatoire pour une sortie. */
+    private Long permitId;
+
+    @Size(max = 255, message = "Le commentaire ne doit pas dépasser 255 caractères")
     private String reason;
 
     @Size(max = 100, message = "La référence externe ne doit pas dépasser 100 caractères")
@@ -33,6 +40,7 @@ public class StockMovementRequest {
 
     private Long supplierId;
 
+    /** Prix unitaire en MRU, optionnel ; à l'entrée il alimente le PMP. Ignoré pour une sortie. */
     @DecimalMin(value = "0.01", message = "Le prix unitaire doit être supérieur à 0")
     private Double unitPrice;
 }

@@ -58,6 +58,11 @@ public class AuthService {
             throw new BusinessException("Le mot de passe actuel est incorrect", HttpStatus.BAD_REQUEST);
         }
 
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            throw new BusinessException("Le nouveau mot de passe doit être différent de l'actuel",
+                    HttpStatus.BAD_REQUEST);
+        }
+
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         user.setMustChangePassword(false);
         userRepository.save(user);
