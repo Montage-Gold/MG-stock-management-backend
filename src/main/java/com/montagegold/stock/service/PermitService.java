@@ -7,6 +7,7 @@ import com.montagegold.stock.dto.PermitResponse;
 import com.montagegold.stock.entity.Permit;
 import com.montagegold.stock.exception.BusinessException;
 import com.montagegold.stock.repository.PermitRepository;
+import com.montagegold.stock.repository.PurchaseOrderRepository;
 import com.montagegold.stock.repository.StockMovementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -30,6 +31,7 @@ public class PermitService {
 
     private final PermitRepository permitRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     private final Messages messages;
 
     public Page<PermitResponse> findAll(String search, Pageable pageable) {
@@ -99,7 +101,7 @@ public class PermitService {
     @Transactional
     public void delete(Long id) {
         Permit permit = getById(id);
-        if (stockMovementRepository.existsByPermitId(id)) {
+        if (stockMovementRepository.existsByPermitId(id) || purchaseOrderRepository.existsByPermitId(id)) {
             throw new BusinessException(HttpStatus.CONFLICT, "error.permit.used", permit.getCode());
         }
         permitRepository.delete(permit);
@@ -158,7 +160,8 @@ public class PermitService {
                 .code(p.getCode())
                 .label(p.getLabel())
                 .active(p.isActive())
-                .used(stockMovementRepository.existsByPermitId(p.getId()))
+                .used(stockMovementRepository.existsByPermitId(p.getId())
+                        || purchaseOrderRepository.existsByPermitId(p.getId()))
                 .createdDate(p.getCreatedDate())
                 .build();
     }

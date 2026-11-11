@@ -5,6 +5,7 @@ import com.montagegold.stock.dto.SupplierRequest;
 import com.montagegold.stock.dto.SupplierResponse;
 import com.montagegold.stock.entity.Supplier;
 import com.montagegold.stock.exception.BusinessException;
+import com.montagegold.stock.repository.PurchaseOrderRepository;
 import com.montagegold.stock.repository.SupplierRepository;
 import com.montagegold.stock.repository.StockMovementRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class SupplierService {
 
     private final SupplierRepository supplierRepository;
     private final StockMovementRepository stockMovementRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
 
     public Page<SupplierResponse> findAll(String search, Pageable pageable) {
         if (search != null && !search.isBlank()) {
@@ -81,6 +83,9 @@ public class SupplierService {
     public void delete(Long id) {
         if (!supplierRepository.existsById(id)) {
             throw notFound(id);
+        }
+        if (purchaseOrderRepository.existsBySupplierId(id)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "error.supplier.inPurchaseOrder");
         }
         if (stockMovementRepository.existsBySupplierId(id)) {
             throw new BusinessException(HttpStatus.CONFLICT, "error.supplier.hasMovements");

@@ -25,6 +25,9 @@ public class StockMovementResponse {
     private Long permitId;
     private String permitCode;
     private String permitLabel;
+    /** Bon de commande à l'origine de l'entrée (réception de PO). */
+    private Long purchaseOrderId;
+    private String purchaseOrderNumber;
     private String reason;
     private String externalReference;
     private Long supplierId;

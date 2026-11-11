@@ -11,6 +11,7 @@ import com.montagegold.stock.entity.StockBalance;
 import com.montagegold.stock.entity.StorageLocation;
 import com.montagegold.stock.exception.BusinessException;
 import com.montagegold.stock.repository.ProductRepository;
+import com.montagegold.stock.repository.PurchaseOrderLineRepository;
 import com.montagegold.stock.repository.StockBalanceRepository;
 import com.montagegold.stock.repository.StockMovementRepository;
 import com.montagegold.stock.specification.ProductSpecifications;
@@ -42,6 +43,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final StockMovementRepository stockMovementRepository;
     private final StockBalanceRepository stockBalanceRepository;
+    private final PurchaseOrderLineRepository purchaseOrderLineRepository;
     private final CategoryService categoryService;
     private final StorageLocationService storageLocationService;
     private final StockMovementService stockMovementService;
@@ -170,6 +172,9 @@ public class ProductService {
     public void delete(Long id) {
         if (!productRepository.existsById(id)) {
             throw notFound(id);
+        }
+        if (purchaseOrderLineRepository.existsByProductId(id)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "error.product.inPurchaseOrder");
         }
         if (stockMovementRepository.existsByProductId(id)) {
             throw new BusinessException(HttpStatus.CONFLICT, "error.product.hasMovements");

@@ -39,6 +39,8 @@ public class ReportService {
         Map<Long, Accumulator> byPermit = new LinkedHashMap<>();
         Map<Long, StockMovementResponse> productSample = new LinkedHashMap<>();
         Map<Long, StockMovementResponse> permitSample = new LinkedHashMap<>();
+        Map<Long, Accumulator> byOrder = new LinkedHashMap<>();
+        Map<Long, StockMovementResponse> orderSample = new LinkedHashMap<>();
 
         for (StockMovementResponse m : movements) {
             total.add(m);
@@ -48,6 +50,10 @@ public class ReportService {
                 byPermit.computeIfAbsent(m.getPermitId(), k -> new Accumulator()).add(m);
                 permitSample.putIfAbsent(m.getPermitId(), m);
             }
+            if (m.getPurchaseOrderId() != null) {
+                byOrder.computeIfAbsent(m.getPurchaseOrderId(), k -> new Accumulator()).add(m);
+                orderSample.putIfAbsent(m.getPurchaseOrderId(), m);
+            }
         }
 
         List<ReportSummary.Line> products = lines(byProduct, productSample,
@@ -55,7 +61,10 @@ public class ReportService {
         List<ReportSummary.Line> permits = lines(byPermit, permitSample,
                 m -> new String[]{m.getPermitCode(), m.getPermitLabel(), null});
 
-        return new ReportSummary(total.totals(), products, permits);
+        List<ReportSummary.Line> orders = lines(byOrder, orderSample,
+                m -> new String[]{m.getPurchaseOrderNumber(), m.getSupplierName(), null});
+
+        return new ReportSummary(total.totals(), products, permits, orders);
     }
 
     private static List<ReportSummary.Line> lines(Map<Long, Accumulator> groups,

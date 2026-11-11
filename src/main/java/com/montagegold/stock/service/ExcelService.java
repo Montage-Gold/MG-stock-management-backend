@@ -6,6 +6,9 @@ import com.montagegold.stock.dto.LocationQuantity;
 import com.montagegold.stock.dto.ProductImportRow;
 import com.montagegold.stock.dto.ProductResponse;
 import com.montagegold.stock.dto.ReportSummary;
+import com.montagegold.stock.entity.PurchaseOrder;
+import com.montagegold.stock.entity.PurchaseOrderLine;
+import com.montagegold.stock.util.Currency;
 import com.montagegold.stock.dto.StockMovementResponse;
 import com.montagegold.stock.dto.StorageLocationResponse;
 import com.montagegold.stock.dto.SupplierRequest;
@@ -172,7 +175,8 @@ public class ExcelService {
         String[] headers = headers("excel.col.id", "excel.col.date", "excel.col.product", "excel.col.reference",
                 "excel.col.type", "excel.col.quantity", "excel.col.location", "excel.col.permit",
                 "excel.col.supplierRecipient", "excel.col.unitPrice", "excel.col.value", "excel.col.comment",
-                "excel.col.externalReference", "excel.col.user", "excel.col.reverses", "excel.col.reversedBy");
+                "excel.col.externalReference", "excel.col.user", "excel.col.reverses", "excel.col.reversedBy",
+                "excel.col.purchaseOrder");
         writeHeader(workbook, sheet, headers);
 
         CellStyle money = moneyStyle(workbook);
@@ -198,6 +202,7 @@ public class ExcelService {
             row.createCell(13).setCellValue(nullToEmpty(m.getUserName()));
             row.createCell(14).setCellValue(m.getReversesId() != null ? "#" + m.getReversesId() : "");
             row.createCell(15).setCellValue(m.getReversedById() != null ? "#" + m.getReversedById() : "");
+            row.createCell(16).setCellValue(nullToEmpty(m.getPurchaseOrderNumber()));
         }
         autoSize(sheet, headers.length);
     }
@@ -250,6 +255,8 @@ public class ExcelService {
                     headers("excel.col.reference", "excel.col.product", "excel.col.category"), summary.byProduct());
             writeSummarySheet(workbook, t("excel.sheet.byPermit"), money,
                     headers("excel.col.permit", "excel.col.label"), summary.byPermit());
+            writeSummarySheet(workbook, t("excel.sheet.byPurchaseOrder"), money,
+                    headers("excel.col.purchaseOrder", "excel.col.supplier"), summary.byPurchaseOrder());
 
             write(workbook, response, t("excel.file.report"));
         }
@@ -288,6 +295,76 @@ public class ExcelService {
             moneyCell(row, c, line.netValue(), money);
         }
         autoSize(sheet, headers.size());
+    }
+
+    // ========================================================= bons de commande
+
+    /** Export d'un bon de commande pour envoi au fournisseur (CDC 3.7). Montants en MRU. */
+    public void exportPurchaseOrder(PurchaseOrder po, HttpServletResponse response) throws IOException {
+        try (Workbook workbook = new XSSFWorkbook()) {
+            CellStyle money = moneyStyle(workbook);
+            CellStyle bold = workbook.createCellStyle();
+            Font boldFont = workbook.createFont();
+            boldFont.setBold(true);
+            bold.setFont(boldFont);
+
+            Sheet sheet = workbook.createSheet(po.getNumber());
+            int r = 0;
+            Row title = sheet.createRow(r++);
+            title.createCell(0).setCellValue(t("excel.po.title", po.getNumber()));
+            title.getCell(0).setCellStyle(bold);
+            r++;
+            r = info(sheet, r, t("excel.po.supplier"), po.getSupplier().getName()
+                    + (po.getSupplier().getNif() != null ? " (NIF " + po.getSupplier().getNif() + ")" : ""));
+            if (po.getSupplier().getAddress() != null) {
+                r = info(sheet, r, t("excel.col.address"), po.getSupplier().getAddress());
+            }
+            r = info(sheet, r, t("excel.po.orderDate"), po.getOrderDate().format(DAY_FMT));
+            if (po.getExpectedDate() != null) {
+                r = info(sheet, r, t("excel.po.expectedDate"), po.getExpectedDate().format(DAY_FMT));
+            }
+            r = info(sheet, r, t("excel.po.deliveryLocation"), po.getDeliveryLocation().getName());
+            if (po.getPermit() != null) {
+                r = info(sheet, r, t("excel.col.permit"), po.getPermit().getCode());
+            }
+            if (po.getComment() != null) {
+                r = info(sheet, r, t("excel.col.comment"), po.getComment());
+            }
+            r++;
+
+            String[] headers = headers("excel.col.reference", "excel.col.product", "excel.col.quantity",
+                    "excel.col.unitPrice", "excel.po.amount");
+            Row header = sheet.createRow(r++);
+            for (int i = 0; i < headers.length; i++) {
+                header.createCell(i).setCellValue(headers[i]);
+                header.getCell(i).setCellStyle(bold);
+            }
+            double total = 0;
+            for (PurchaseOrderLine line : po.getLines()) {
+                double price = Currency.toMru(line.getUnitPrice());
+                double amount = price * line.getOrderedQuantity();
+                total += amount;
+                Row row = sheet.createRow(r++);
+                row.createCell(0).setCellValue(line.getProduct().getReference());
+                row.createCell(1).setCellValue(line.getProduct().getName());
+                row.createCell(2).setCellValue(line.getOrderedQuantity());
+                moneyCell(row, 3, price, money);
+                moneyCell(row, 4, amount, money);
+            }
+            Row totalRow = sheet.createRow(r);
+            totalRow.createCell(3).setCellValue(t("excel.po.total"));
+            totalRow.getCell(3).setCellStyle(bold);
+            moneyCell(totalRow, 4, total, money);
+            autoSize(sheet, headers.length);
+            write(workbook, response, t("excel.file.purchaseOrder", po.getNumber()));
+        }
+    }
+
+    private int info(Sheet sheet, int rowIndex, String label, String value) {
+        Row row = sheet.createRow(rowIndex);
+        row.createCell(0).setCellValue(label);
+        row.createCell(1).setCellValue(value);
+        return rowIndex + 1;
     }
 
     // ============================================================ fournisseurs

@@ -21,7 +21,7 @@ import java.util.List;
 
 /**
  * Reporting (CDC 3.6), ADMIN et MANAGEMENT. Filtres : période, un ou plusieurs
- * permits, produit, catégorie, lieu, type. La liste détaillée des mouvements
+ * permits, un ou plusieurs PO, produit, catégorie, lieu, type. La liste détaillée des mouvements
  * se lit via GET /api/movements avec les mêmes paramètres (mêmes totaux).
  */
 @RestController
@@ -38,12 +38,13 @@ public class ReportingController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) List<Long> permitId,
+            @RequestParam(required = false) List<Long> purchaseOrderId,
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long storageLocationId,
             @RequestParam(required = false) MovementType type) {
         return ResponseEntity.ok(reportService.summary(
-                filter(from, to, permitId, productId, categoryId, storageLocationId, type)));
+                filter(from, to, permitId, purchaseOrderId, productId, categoryId, storageLocationId, type)));
     }
 
     /** Export Excel du rapport filtré : mouvements, totaux et synthèses. */
@@ -52,18 +53,21 @@ public class ReportingController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) List<Long> permitId,
+            @RequestParam(required = false) List<Long> purchaseOrderId,
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long storageLocationId,
             @RequestParam(required = false) MovementType type,
             HttpServletResponse response) throws IOException {
-        MovementFilter filter = filter(from, to, permitId, productId, categoryId, storageLocationId, type);
+        MovementFilter filter = filter(from, to, permitId, purchaseOrderId, productId, categoryId, storageLocationId, type);
         var movements = reportService.movements(filter);
         excelService.exportReport(movements, ReportService.summarize(movements), from, to, response);
     }
 
-    private static MovementFilter filter(LocalDate from, LocalDate to, List<Long> permitIds, Long productId,
+    private static MovementFilter filter(LocalDate from, LocalDate to, List<Long> permitIds,
+                                         List<Long> purchaseOrderIds, Long productId,
                                          Long categoryId, Long storageLocationId, MovementType type) {
-        return new MovementFilter(productId, type, storageLocationId, permitIds, categoryId, null, from, to);
+        return new MovementFilter(productId, type, storageLocationId, permitIds, purchaseOrderIds, categoryId,
+                null, from, to);
     }
 }

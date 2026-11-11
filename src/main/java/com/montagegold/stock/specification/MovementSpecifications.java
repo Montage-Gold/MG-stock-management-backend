@@ -23,6 +23,8 @@ public final class MovementSpecifications {
                 eq("storageLocation", f.storageLocationId()),
                 f.permitIds() == null || f.permitIds().isEmpty() ? null
                         : (root, q, cb) -> root.get("permit").get("id").in(f.permitIds()),
+                f.purchaseOrderIds() == null || f.purchaseOrderIds().isEmpty() ? null
+                        : (root, q, cb) -> root.get("purchaseOrder").get("id").in(f.purchaseOrderIds()),
                 f.categoryId() == null ? null
                         : (root, q, cb) -> cb.equal(root.get("product").get("category").get("id"), f.categoryId()),
                 eq("user", f.userId()),
@@ -46,7 +48,7 @@ public final class MovementSpecifications {
      * de dates sont incluses. Plusieurs permits = l'un ou l'autre.
      */
     public record MovementFilter(Long productId, MovementType type, Long storageLocationId,
-                                 List<Long> permitIds, Long categoryId, Long userId,
-                                 LocalDate from, LocalDate to) {
+                                 List<Long> permitIds, List<Long> purchaseOrderIds, Long categoryId,
+                                 Long userId, LocalDate from, LocalDate to) {
     }
 }

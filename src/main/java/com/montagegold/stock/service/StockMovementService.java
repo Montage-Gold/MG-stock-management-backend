@@ -5,6 +5,8 @@ import com.montagegold.stock.dto.StockMovementRequest;
 import com.montagegold.stock.dto.StockMovementResponse;
 import com.montagegold.stock.dto.UserLiteResponse;
 import com.montagegold.stock.entity.Permit;
+import com.montagegold.stock.entity.PurchaseOrder;
+import com.montagegold.stock.entity.PurchaseOrderLine;
 import com.montagegold.stock.entity.Product;
 import com.montagegold.stock.entity.StockBalance;
 import com.montagegold.stock.entity.StockMovement;
@@ -59,6 +61,7 @@ public class StockMovementService {
     private final PermitService permitService;
     private final UserService userService;
     private final Messages messages;
+    private final PurchaseOrderReceiptTracker receiptTracker;
 
     // ------------------------------------------------------------------ lecture
 
@@ -148,6 +151,30 @@ public class StockMovementService {
                 .build());
     }
 
+    /**
+     * Entrée issue d'une réception de PO (CDC 3.7) : liée au PO, à son fournisseur
+     * et à son permit, valorisée au prix de la ligne (qui alimente le PMP).
+     */
+    @Transactional
+    public void recordPurchaseReceipt(PurchaseOrder po, PurchaseOrderLine line, StorageLocation location,
+                                      int quantity, String deliveryReference, User user) {
+        Product product = lockProduct(line.getProduct().getId());
+        applyEntry(product, location, quantity, line.getUnitPrice());
+        movementRepository.save(StockMovement.builder()
+                .product(product)
+                .type(MovementType.IN)
+                .quantity(quantity)
+                .storageLocation(location)
+                .supplier(po.getSupplier())
+                .permit(po.getPermit())
+                .purchaseOrder(po)
+                .reason(messages.get("movement.reason.poReceipt", po.getNumber()))
+                .externalReference(deliveryReference)
+                .unitPrice(line.getUnitPrice())
+                .user(user)
+                .build());
+    }
+
     // ---------------------------------------------------------------- annulation
 
     /**
@@ -189,10 +216,18 @@ public class StockMovementService {
                         ? reason.trim()
                         : messages.get("movement.reason.cancellation", String.valueOf(original.getId())))
                 .externalReference(original.getExternalReference())
+                .purchaseOrder(original.getPurchaseOrder())
                 .unitPrice(original.getUnitPrice())
                 .reverses(original)
                 .user(currentUser())
                 .build());
+
+        // Entrée issue d'une réception de PO : la quantité reçue de la ligne diminue.
+        if (original.getPurchaseOrder() != null && original.getType() == MovementType.IN) {
+            receiptTracker.receiptCancelled(original.getPurchaseOrder().getId(), product.getId(),
+                    original.getQuantity(), correction.getUser(),
+                    messages.get("movement.reason.cancellation", String.valueOf(original.getId())));
+        }
 
         product.setAverageUnitCost(recomputeAverageCost(product.getId()));
         return toResponse(correction, Map.of());
@@ -321,6 +356,8 @@ public class StockMovementService {
                 .userId(m.getUser().getId())
                 .userName(m.getUser().getUsername())
                 .userFullName(m.getUser().getFullName())
+                .purchaseOrderId(m.getPurchaseOrder() != null ? m.getPurchaseOrder().getId() : null)
+                .purchaseOrderNumber(m.getPurchaseOrder() != null ? m.getPurchaseOrder().getNumber() : null)
                 .reversesId(m.getReverses() != null ? m.getReverses().getId() : null)
                 .reversedById(reversals.get(m.getId()))
                 .movementDate(m.getMovementDate())

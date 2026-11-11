@@ -8,7 +8,8 @@ import java.util.List;
  * au prix de valorisation de chaque mouvement (PMP en vigueur à sa date).
  * Les identifiants (références, codes de permit) ne sont jamais traduits.
  */
-public record ReportSummary(Totals totals, List<Line> byProduct, List<Line> byPermit) {
+public record ReportSummary(Totals totals, List<Line> byProduct, List<Line> byPermit,
+                            List<Line> byPurchaseOrder) {
 
     /** Totaux entrées / sorties / net, en quantité et en valeur. */
     public record Totals(long movementCount, long inQuantity, double inValue,
@@ -17,7 +18,7 @@ public record ReportSummary(Totals totals, List<Line> byProduct, List<Line> byPe
 
     /**
      * Ligne de synthèse : par produit (key = référence, label = nom, detail = catégorie)
-     * ou par permit (key = code, label = libellé).
+     * par permit (key = code, label = libellé) ou par PO (key = numéro, label = fournisseur).
      */
     public record Line(Long id, String key, String label, String detail, long movementCount,
                        long inQuantity, double inValue, long outQuantity, double outValue,

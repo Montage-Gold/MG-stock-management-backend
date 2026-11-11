@@ -39,6 +39,11 @@ public class StockMovement {
     @JoinColumn(name = "permit_id")
     private Permit permit;
 
+    /** Bon de commande à l'origine de l'entrée (réception de PO), le cas échéant. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "purchase_order_id")
+    private PurchaseOrder purchaseOrder;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "supplier_id")
     private Supplier supplier;

@@ -42,6 +42,7 @@ public class StockMovementController {
             @RequestParam(required = false) Long storageLocationId,
             @RequestParam(required = false) List<Long> permitId,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) List<Long> purchaseOrderId,
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -51,7 +52,8 @@ public class StockMovementController {
         Pageable safe = PageableFactory.of(page, size, "movementDate", Sort.Direction.DESC);
         Pageable pageable = PageRequest.of(safe.getPageNumber(), safe.getPageSize(),
                 Sort.by(Sort.Direction.DESC, "movementDate", "id"));
-        MovementFilter filter = new MovementFilter(productId, type, storageLocationId, permitId, categoryId, userId,
+        MovementFilter filter = new MovementFilter(productId, type, storageLocationId, permitId, purchaseOrderId,
+                categoryId, userId,
                 from, to);
         return ResponseEntity.ok(stockMovementService.findAll(filter, pageable));
     }
@@ -85,12 +87,14 @@ public class StockMovementController {
             @RequestParam(required = false) Long storageLocationId,
             @RequestParam(required = false) List<Long> permitId,
             @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) List<Long> purchaseOrderId,
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             HttpServletResponse response) throws IOException {
 
-        MovementFilter filter = new MovementFilter(productId, type, storageLocationId, permitId, categoryId, userId,
+        MovementFilter filter = new MovementFilter(productId, type, storageLocationId, permitId, purchaseOrderId,
+                categoryId, userId,
                 from, to);
         excelService.exportMovements(stockMovementService.findAllForExport(filter), response);
     }
