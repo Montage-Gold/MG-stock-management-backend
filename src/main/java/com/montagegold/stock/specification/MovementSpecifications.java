@@ -5,8 +5,12 @@ import com.montagegold.stock.enums.MovementType;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
+import java.util.List;
 
-/** Filtres de l'historique des mouvements (CDC 3.4). */
+/**
+ * Filtres des mouvements, communs à l'historique (CDC 3.4) et au reporting
+ * (CDC 3.6) : les deux écrans donnent donc les mêmes totaux pour les mêmes filtres.
+ */
 public final class MovementSpecifications {
 
     private MovementSpecifications() {
@@ -17,7 +21,10 @@ public final class MovementSpecifications {
                 eq("product", f.productId()),
                 f.type() == null ? null : (root, q, cb) -> cb.equal(root.get("type"), f.type()),
                 eq("storageLocation", f.storageLocationId()),
-                eq("permit", f.permitId()),
+                f.permitIds() == null || f.permitIds().isEmpty() ? null
+                        : (root, q, cb) -> root.get("permit").get("id").in(f.permitIds()),
+                f.categoryId() == null ? null
+                        : (root, q, cb) -> cb.equal(root.get("product").get("category").get("id"), f.categoryId()),
                 eq("user", f.userId()),
                 f.from() == null ? null
                         : (root, q, cb) -> cb.greaterThanOrEqualTo(
@@ -34,8 +41,12 @@ public final class MovementSpecifications {
         return (root, q, cb) -> cb.equal(root.get(relation).get("id"), id);
     }
 
-    /** Critères de filtre ; null = pas de filtre. Les deux bornes de dates sont incluses. */
+    /**
+     * Critères de filtre ; null (ou liste vide) = pas de filtre. Les deux bornes
+     * de dates sont incluses. Plusieurs permits = l'un ou l'autre.
+     */
     public record MovementFilter(Long productId, MovementType type, Long storageLocationId,
-                                 Long permitId, Long userId, LocalDate from, LocalDate to) {
+                                 List<Long> permitIds, Long categoryId, Long userId,
+                                 LocalDate from, LocalDate to) {
     }
 }

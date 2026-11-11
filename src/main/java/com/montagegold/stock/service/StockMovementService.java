@@ -302,6 +302,7 @@ public class StockMovementService {
                 .productId(m.getProduct().getId())
                 .productName(m.getProduct().getName())
                 .productReference(m.getProduct().getReference())
+                .productCategory(m.getProduct().getCategory() != null ? m.getProduct().getCategory().getName() : null)
                 .type(m.getType())
                 .quantity(m.getQuantity())
                 .storageLocationId(m.getStorageLocation().getId())

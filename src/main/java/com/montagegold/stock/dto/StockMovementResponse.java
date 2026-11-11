@@ -17,6 +17,7 @@ public class StockMovementResponse {
     private Long productId;
     private String productName;
     private String productReference;
+    private String productCategory;
     private MovementType type;
     private Integer quantity;
     private Long storageLocationId;

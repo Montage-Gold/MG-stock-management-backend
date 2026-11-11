@@ -20,11 +20,11 @@ public interface StockMovementRepository
         extends JpaRepository<StockMovement, Long>, JpaSpecificationExecutor<StockMovement> {
 
     @Override
-    @EntityGraph(attributePaths = {"product", "storageLocation", "permit", "supplier", "user", "reverses"})
+    @EntityGraph(attributePaths = {"product", "product.category", "storageLocation", "permit", "supplier", "user", "reverses"})
     Page<StockMovement> findAll(Specification<StockMovement> spec, Pageable pageable);
 
     @Override
-    @EntityGraph(attributePaths = {"product", "storageLocation", "permit", "supplier", "user", "reverses"})
+    @EntityGraph(attributePaths = {"product", "product.category", "storageLocation", "permit", "supplier", "user", "reverses"})
     List<StockMovement> findAll(Specification<StockMovement> spec, Sort sort);
 
     /** Historique chronologique d'un produit : base du recalcul du PMP. */

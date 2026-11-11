@@ -5,6 +5,7 @@ import com.montagegold.stock.dto.CategoryResponse;
 import com.montagegold.stock.dto.LocationQuantity;
 import com.montagegold.stock.dto.ProductImportRow;
 import com.montagegold.stock.dto.ProductResponse;
+import com.montagegold.stock.dto.ReportSummary;
 import com.montagegold.stock.dto.StockMovementResponse;
 import com.montagegold.stock.dto.StorageLocationResponse;
 import com.montagegold.stock.dto.SupplierRequest;
@@ -19,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -36,6 +39,7 @@ import java.util.Set;
 public class ExcelService {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter DAY_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final Set<String> FALSE_VALUES = Set.of("non", "no", "false", "0", "inactif", "inactive");
 
@@ -158,40 +162,132 @@ public class ExcelService {
     public void exportMovements(List<StockMovementResponse> movements, HttpServletResponse response)
             throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
-            Sheet sheet = workbook.createSheet(t("excel.sheet.movements"));
-            String[] headers = headers("excel.col.id", "excel.col.date", "excel.col.product", "excel.col.reference",
-                    "excel.col.type", "excel.col.quantity", "excel.col.location", "excel.col.permit",
-                    "excel.col.supplierRecipient", "excel.col.unitPrice", "excel.col.value", "excel.col.comment",
-                    "excel.col.externalReference", "excel.col.user", "excel.col.reverses", "excel.col.reversedBy");
-            writeHeader(workbook, sheet, headers);
-
-            CellStyle money = moneyStyle(workbook);
-            String entry = t("excel.type.IN");
-            String exit = t("excel.type.OUT");
-            int rowIdx = 1;
-            for (StockMovementResponse m : movements) {
-                Row row = sheet.createRow(rowIdx++);
-                row.createCell(0).setCellValue(m.getId());
-                row.createCell(1).setCellValue(m.getMovementDate() != null ? m.getMovementDate().format(DATE_FMT) : "");
-                row.createCell(2).setCellValue(m.getProductName());
-                row.createCell(3).setCellValue(m.getProductReference());
-                row.createCell(4).setCellValue(m.getType() == MovementType.IN ? entry : exit);
-                row.createCell(5).setCellValue(m.getQuantity());
-                row.createCell(6).setCellValue(nullToEmpty(m.getStorageLocationName()));
-                row.createCell(7).setCellValue(nullToEmpty(m.getPermitCode()));
-                row.createCell(8).setCellValue(nullToEmpty(m.getType() == MovementType.IN
-                        ? m.getSupplierName() : m.getRecipient()));
-                moneyCell(row, 9, m.getUnitPrice(), money);
-                moneyCell(row, 10, m.getTotalValue(), money);
-                row.createCell(11).setCellValue(nullToEmpty(m.getReason()));
-                row.createCell(12).setCellValue(nullToEmpty(m.getExternalReference()));
-                row.createCell(13).setCellValue(nullToEmpty(m.getUserName()));
-                row.createCell(14).setCellValue(m.getReversesId() != null ? "#" + m.getReversesId() : "");
-                row.createCell(15).setCellValue(m.getReversedById() != null ? "#" + m.getReversedById() : "");
-            }
-            autoSize(sheet, headers.length);
+            writeMovementsSheet(workbook, movements);
             write(workbook, response, t("excel.file.movements"));
         }
+    }
+
+    private void writeMovementsSheet(Workbook workbook, List<StockMovementResponse> movements) {
+        Sheet sheet = workbook.createSheet(t("excel.sheet.movements"));
+        String[] headers = headers("excel.col.id", "excel.col.date", "excel.col.product", "excel.col.reference",
+                "excel.col.type", "excel.col.quantity", "excel.col.location", "excel.col.permit",
+                "excel.col.supplierRecipient", "excel.col.unitPrice", "excel.col.value", "excel.col.comment",
+                "excel.col.externalReference", "excel.col.user", "excel.col.reverses", "excel.col.reversedBy");
+        writeHeader(workbook, sheet, headers);
+
+        CellStyle money = moneyStyle(workbook);
+        String entry = t("excel.type.IN");
+        String exit = t("excel.type.OUT");
+        int rowIdx = 1;
+        for (StockMovementResponse m : movements) {
+            Row row = sheet.createRow(rowIdx++);
+            row.createCell(0).setCellValue(m.getId());
+            row.createCell(1).setCellValue(m.getMovementDate() != null ? m.getMovementDate().format(DATE_FMT) : "");
+            row.createCell(2).setCellValue(m.getProductName());
+            row.createCell(3).setCellValue(m.getProductReference());
+            row.createCell(4).setCellValue(m.getType() == MovementType.IN ? entry : exit);
+            row.createCell(5).setCellValue(m.getQuantity());
+            row.createCell(6).setCellValue(nullToEmpty(m.getStorageLocationName()));
+            row.createCell(7).setCellValue(nullToEmpty(m.getPermitCode()));
+            row.createCell(8).setCellValue(nullToEmpty(m.getType() == MovementType.IN
+                    ? m.getSupplierName() : m.getRecipient()));
+            moneyCell(row, 9, m.getUnitPrice(), money);
+            moneyCell(row, 10, m.getTotalValue(), money);
+            row.createCell(11).setCellValue(nullToEmpty(m.getReason()));
+            row.createCell(12).setCellValue(nullToEmpty(m.getExternalReference()));
+            row.createCell(13).setCellValue(nullToEmpty(m.getUserName()));
+            row.createCell(14).setCellValue(m.getReversesId() != null ? "#" + m.getReversesId() : "");
+            row.createCell(15).setCellValue(m.getReversedById() != null ? "#" + m.getReversedById() : "");
+        }
+        autoSize(sheet, headers.length);
+    }
+
+    // ============================================================== reporting
+
+    /**
+     * Rapport filtré (CDC 3.6) : feuille de totaux, mouvements, synthèses par
+     * produit et par permit. Les identifiants (références, codes) restent tels quels.
+     */
+    public void exportReport(List<StockMovementResponse> movements, ReportSummary summary,
+                             LocalDate from, LocalDate to, HttpServletResponse response) throws IOException {
+        try (Workbook workbook = new XSSFWorkbook()) {
+            CellStyle money = moneyStyle(workbook);
+            CellStyle bold = workbook.createCellStyle();
+            Font boldFont = workbook.createFont();
+            boldFont.setBold(true);
+            bold.setFont(boldFont);
+
+            // Feuille 1 : en-tête du rapport et totaux
+            Sheet sheet = workbook.createSheet(t("excel.sheet.report"));
+            Row title = sheet.createRow(0);
+            title.createCell(0).setCellValue(t("excel.report.title"));
+            title.getCell(0).setCellStyle(bold);
+            sheet.createRow(1).createCell(0).setCellValue(t("excel.report.period",
+                    from != null ? from.format(DAY_FMT) : "…", to != null ? to.format(DAY_FMT) : "…"));
+            sheet.createRow(2).createCell(0).setCellValue(t("excel.report.generated",
+                    LocalDateTime.now().format(DATE_FMT)));
+
+            Row header = sheet.createRow(4);
+            String[] totalHeaders = headers("excel.col.indicator", "excel.col.quantity", "excel.col.value");
+            for (int i = 0; i < totalHeaders.length; i++) {
+                header.createCell(i).setCellValue(totalHeaders[i]);
+                header.getCell(i).setCellStyle(bold);
+            }
+            ReportSummary.Totals totals = summary.totals();
+            totalRow(sheet, 5, t("excel.report.entries"), totals.inQuantity(), totals.inValue(), money);
+            totalRow(sheet, 6, t("excel.report.exits"), totals.outQuantity(), totals.outValue(), money);
+            totalRow(sheet, 7, t("excel.report.net"), totals.netQuantity(), totals.netValue(), money);
+            Row count = sheet.createRow(8);
+            count.createCell(0).setCellValue(t("excel.report.movementCount"));
+            count.createCell(1).setCellValue(totals.movementCount());
+            autoSize(sheet, 3);
+
+            // Feuille 2 : mouvements détaillés
+            writeMovementsSheet(workbook, movements);
+
+            // Feuilles 3 et 4 : synthèses
+            writeSummarySheet(workbook, t("excel.sheet.byProduct"), money,
+                    headers("excel.col.reference", "excel.col.product", "excel.col.category"), summary.byProduct());
+            writeSummarySheet(workbook, t("excel.sheet.byPermit"), money,
+                    headers("excel.col.permit", "excel.col.label"), summary.byPermit());
+
+            write(workbook, response, t("excel.file.report"));
+        }
+    }
+
+    private void totalRow(Sheet sheet, int index, String label, long quantity, double value, CellStyle money) {
+        Row row = sheet.createRow(index);
+        row.createCell(0).setCellValue(label);
+        row.createCell(1).setCellValue(quantity);
+        moneyCell(row, 2, value, money);
+    }
+
+    private void writeSummarySheet(Workbook workbook, String name, CellStyle money, String[] keyHeaders,
+                                   List<ReportSummary.Line> lines) {
+        Sheet sheet = workbook.createSheet(name);
+        List<String> headers = new ArrayList<>(Arrays.asList(keyHeaders));
+        headers.addAll(Arrays.asList(headers("excel.col.movementCount", "excel.col.inQuantity",
+                "excel.col.inValue", "excel.col.outQuantity", "excel.col.outValue", "excel.col.netQuantity",
+                "excel.col.netValue")));
+        writeHeader(workbook, sheet, headers.toArray(String[]::new));
+        int rowIdx = 1;
+        for (ReportSummary.Line line : lines) {
+            Row row = sheet.createRow(rowIdx++);
+            int c = 0;
+            row.createCell(c++).setCellValue(nullToEmpty(line.key()));
+            row.createCell(c++).setCellValue(nullToEmpty(line.label()));
+            if (keyHeaders.length > 2) {
+                row.createCell(c++).setCellValue(nullToEmpty(line.detail()));
+            }
+            row.createCell(c++).setCellValue(line.movementCount());
+            row.createCell(c++).setCellValue(line.inQuantity());
+            moneyCell(row, c++, line.inValue(), money);
+            row.createCell(c++).setCellValue(line.outQuantity());
+            moneyCell(row, c++, line.outValue(), money);
+            row.createCell(c++).setCellValue(line.netQuantity());
+            moneyCell(row, c, line.netValue(), money);
+        }
+        autoSize(sheet, headers.size());
     }
 
     // ============================================================ fournisseurs
